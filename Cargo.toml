@@ -1,0 +1,16 @@
+[package]
+name = "http-desk"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ignore = "0.4"
+gpui = { git = "https://github.com/zed-industries/zed", rev = "10113795dffdde78b274c9455fc9c1f3234bf564", package = "gpui" }
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "10113795dffdde78b274c9455fc9c1f3234bf564", features = ["font-kit", "wayland", "x11"] }
+reqwest = { version = "0.12", features = ["json"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
