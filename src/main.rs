@@ -5,7 +5,7 @@ use std::{
 
 use gpui::{
     App, Bounds, Context, InteractiveElement as _, IntoElement, PathPromptOptions, Render,
-    SharedString, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    SharedString, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size, svg,
 };
 
 #[derive(Clone)]
@@ -19,6 +19,29 @@ struct ProjectFolder {
 enum FolderView {
     List,
     Grid,
+}
+
+#[derive(Clone, Copy)]
+enum UiIcon {
+    Folder,
+    List,
+    Grid,
+    ArrowLeft,
+    ArrowRight,
+    Plus,
+}
+
+fn ui_icon(icon: UiIcon, size: f32, color: u32) -> impl IntoElement {
+    let data: &'static [u8] = match icon {
+        UiIcon::Folder => include_bytes!("../assets/icons/folder.svg"),
+        UiIcon::List => include_bytes!("../assets/icons/list.svg"),
+        UiIcon::Grid => include_bytes!("../assets/icons/grid.svg"),
+        UiIcon::ArrowLeft => include_bytes!("../assets/icons/arrow-left.svg"),
+        UiIcon::ArrowRight => include_bytes!("../assets/icons/arrow-right.svg"),
+        UiIcon::Plus => include_bytes!("../assets/icons/plus.svg"),
+    };
+
+    svg().data(data).size(px(size)).text_color(rgb(color))
 }
 
 const WIDE_GRID_MIN_WIDTH: f32 = 1200.0;
@@ -364,7 +387,17 @@ impl Render for HttpDesk {
                                                                             cx.notify();
                                                                         },
                                                                     ))
-                                                                    .child("☰"),
+                                                                    .child(ui_icon(
+                                                                        UiIcon::List,
+                                                                        14.,
+                                                                        if self.folder_view
+                                                                            == FolderView::List
+                                                                        {
+                                                                            0xb6f36b
+                                                                        } else {
+                                                                            0x737d8d
+                                                                        },
+                                                                    )),
                                                             )
                                                             .child(
                                                                 div()
@@ -400,7 +433,17 @@ impl Render for HttpDesk {
                                                                             cx.notify();
                                                                         },
                                                                     ))
-                                                                    .child("▦"),
+                                                                    .child(ui_icon(
+                                                                        UiIcon::Grid,
+                                                                        14.,
+                                                                        if self.folder_view
+                                                                            == FolderView::Grid
+                                                                        {
+                                                                            0xb6f36b
+                                                                        } else {
+                                                                            0x737d8d
+                                                                        },
+                                                                    )),
                                                             ),
                                                     ),
                                             ),
@@ -489,12 +532,7 @@ impl Render for HttpDesk {
                                                 })
                                                 .detach();
                                             }))
-                                            .child(
-                                                div()
-                                                    .text_lg()
-                                                    .text_color(rgb(0xc5ccd7))
-                                                    .child("+"),
-                                            )
+                                            .child(ui_icon(UiIcon::Plus, 16., 0xc5ccd7))
                                             .child("Add a folder"),
                                     )
                                     .child(
@@ -542,12 +580,7 @@ impl HttpDesk {
             .flex()
             .items_center()
             .justify_center()
-            .child(
-                div()
-                    .text_size(px(20.))
-                    .text_color(rgb(0xd1bd87))
-                    .child("▱"),
-            );
+            .child(ui_icon(UiIcon::Folder, 20., 0xd1bd87));
         let name_row = div()
             .flex()
             .items_center()
@@ -595,7 +628,9 @@ impl HttpDesk {
                 "{requests} {}",
                 if requests == 1 { "request" } else { "requests" }
             ));
-        let arrow = div().pl_2().text_lg().text_color(rgb(0x7d8796)).child("→");
+        let arrow = div()
+            .pl_2()
+            .child(ui_icon(UiIcon::ArrowRight, 16., 0x7d8796));
 
         let card = if self.folder_view == FolderView::Grid {
             div()
@@ -708,7 +743,11 @@ impl HttpDesk {
                                 this.active_folder = None;
                                 cx.notify();
                             }))
-                            .child("←  Selected folders"),
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(ui_icon(UiIcon::ArrowLeft, 14., 0xc5ccd7))
+                            .child("Selected folders"),
                     ),
             )
             .child(

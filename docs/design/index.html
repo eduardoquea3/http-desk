@@ -61,6 +61,56 @@
         color: inherit;
       }
 
+      .icon {
+        display: inline-block;
+        flex: none;
+        width: 1em;
+        height: 1em;
+        background-color: currentColor;
+        -webkit-mask: var(--icon-mask) center / contain no-repeat;
+        mask: var(--icon-mask) center / contain no-repeat;
+      }
+
+      .icon-list {
+        --icon-mask: url("../../assets/icons/list.svg");
+      }
+
+      .icon-grid {
+        --icon-mask: url("../../assets/icons/grid.svg");
+      }
+
+      .icon-folder {
+        --icon-mask: url("../../assets/icons/folder.svg");
+      }
+
+      .icon-search {
+        --icon-mask: url("../../assets/icons/search.svg");
+      }
+
+      .icon-arrow-right {
+        --icon-mask: url("../../assets/icons/arrow-right.svg");
+      }
+
+      .icon-arrow-left {
+        --icon-mask: url("../../assets/icons/arrow-left.svg");
+      }
+
+      .icon-copy {
+        --icon-mask: url("../../assets/icons/copy.svg");
+      }
+
+      .icon-more {
+        --icon-mask: url("../../assets/icons/more-horizontal.svg");
+      }
+
+      .icon-plus {
+        --icon-mask: url("../../assets/icons/plus.svg");
+      }
+
+      .icon-chevron-right {
+        --icon-mask: url("../../assets/icons/chevron-right.svg");
+      }
+
       button:focus-visible,
       input:focus-visible,
       summary:focus-visible {
@@ -287,7 +337,7 @@
           color 120ms ease;
       }
 
-      .folder-view-button svg {
+      .folder-view-button .icon {
         width: 13px;
         height: 13px;
       }
@@ -374,7 +424,7 @@
         color: #d1bd87;
       }
 
-      .folder-icon svg {
+      .folder-icon .icon {
         width: 19px;
         height: 19px;
       }
@@ -426,9 +476,15 @@
       }
 
       .card-arrow {
+        display: grid;
+        place-items: center;
         color: #747e8d;
-        font-size: 17px;
         transition: transform 140ms ease;
+      }
+
+      .card-arrow .icon {
+        width: 15px;
+        height: 15px;
       }
 
       .project-card:hover .card-arrow {
@@ -461,12 +517,6 @@
         border-color: #667a4f;
         background: rgb(182 243 107 / 4%);
         color: var(--accent);
-      }
-
-      .add-folder .plus {
-        font-size: 17px;
-        font-weight: 400;
-        line-height: 1;
       }
 
       .picker-note {
@@ -524,7 +574,11 @@
         width: 29px;
         height: 29px;
         margin-right: 4px;
-        font-size: 15px;
+      }
+
+      .back-button .icon {
+        width: 15px;
+        height: 15px;
       }
 
       .back-button:hover,
@@ -554,7 +608,11 @@
       .icon-button {
         width: 29px;
         height: 29px;
-        font-size: 13px;
+      }
+
+      .icon-button .icon {
+        width: 14px;
+        height: 14px;
       }
 
       .main-layout {
@@ -609,9 +667,11 @@
         white-space: nowrap;
       }
 
-      .sidebar-project-path svg {
+      .sidebar-project-path .icon {
         flex: none;
         color: #b59f6b;
+        width: 11px;
+        height: 11px;
       }
 
       .sidebar-search {
@@ -619,7 +679,7 @@
         margin: 0 12px 16px;
       }
 
-      .sidebar-search svg {
+      .sidebar-search .icon {
         position: absolute;
         top: 9px;
         left: 10px;
@@ -710,8 +770,10 @@
       }
 
       .file-chevron {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
         color: #737d8d;
-        font-size: 9px;
         transition: transform 120ms ease;
       }
 
@@ -1070,9 +1132,14 @@
         filter: brightness(1.08);
       }
 
-      .send-button svg {
+      .send-button .icon {
         width: 12px;
         height: 12px;
+      }
+
+      .add-folder .icon {
+        width: 15px;
+        height: 15px;
       }
 
       .request-code {
@@ -1466,9 +1533,7 @@
                   aria-pressed="true"
                   title="List view"
                 >
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M6 3.5h7M6 8h7m-7 4.5h7M2.5 3.5h.01M2.5 8h.01m-.01 4.5h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-                  </svg>
+                  <span class="icon icon-list" aria-hidden="true"></span>
                 </button>
                 <button
                   id="grid-view-button"
@@ -1478,12 +1543,7 @@
                   aria-pressed="false"
                   title="Grid view"
                 >
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.3" />
-                    <rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.3" />
-                    <rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.3" />
-                    <rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.3" />
-                  </svg>
+                  <span class="icon icon-grid" aria-hidden="true"></span>
                 </button>
               </div>
             </div>
@@ -1491,7 +1551,7 @@
           <div id="project-list" class="project-list"></div>
 
           <button id="add-folder" class="add-folder" type="button">
-            <span class="plus" aria-hidden="true">+</span>
+            <span class="icon icon-plus" aria-hidden="true"></span>
             Add a folder
           </button>
           <input
@@ -1513,14 +1573,18 @@
       <main id="workspace-view" class="view" aria-label="HTTP workspace">
         <div class="workspace-bar">
           <nav class="crumbs" aria-label="Breadcrumb">
-            <button id="back-to-folders" class="back-button" type="button" aria-label="Back to selected folders">←</button>
+            <button id="back-to-folders" class="back-button" type="button" aria-label="Back to selected folders">
+              <span class="icon icon-arrow-left" aria-hidden="true"></span>
+            </button>
             <span>Folders</span>
             <span class="crumb-separator" aria-hidden="true">/</span>
             <span id="workspace-crumb" class="crumb-current">api-platform</span>
           </nav>
           <div class="workspace-actions">
             <button id="change-folder" class="secondary-button" type="button">Change folder</button>
-            <button id="workspace-settings" class="icon-button" type="button" aria-label="Workspace settings">···</button>
+            <button id="workspace-settings" class="icon-button" type="button" aria-label="Workspace settings">
+              <span class="icon icon-more" aria-hidden="true"></span>
+            </button>
           </div>
         </div>
 
@@ -1530,18 +1594,13 @@
               <div class="sidebar-project-kicker">Current folder</div>
               <h2 id="sidebar-project-name" class="sidebar-project-name">api-platform</h2>
               <div id="sidebar-project-path" class="sidebar-project-path">
-                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M1.75 4.25c0-.55.45-1 1-1h3l1.5 1.5h6c.55 0 1 .45 1 1v6c0 .55-.45 1-1-1H2.75c-.55 0-1-.45-1-1v-6.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
-                </svg>
+                <span class="icon icon-folder" aria-hidden="true"></span>
                 <span>~/Projects/api-platform</span>
               </div>
             </div>
 
             <label class="sidebar-search">
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.4" />
-                <path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-              </svg>
+              <span class="icon icon-search" aria-hidden="true"></span>
               <input id="file-search" type="search" placeholder="Filter requests..." autocomplete="off" />
               <span class="search-shortcut" aria-hidden="true">⌘ K</span>
             </label>
@@ -1572,8 +1631,12 @@
                   <h1 id="endpoint-title" class="endpoint-title">List all users</h1>
                 </div>
                 <div class="workspace-actions">
-                  <button id="copy-request" class="icon-button" type="button" aria-label="Copy request URL">⧉</button>
-                  <button id="more-request-actions" class="icon-button" type="button" aria-label="More request actions">···</button>
+                  <button id="copy-request" class="icon-button" type="button" aria-label="Copy request URL">
+                    <span class="icon icon-copy" aria-hidden="true"></span>
+                  </button>
+                  <button id="more-request-actions" class="icon-button" type="button" aria-label="More request actions">
+                    <span class="icon icon-more" aria-hidden="true"></span>
+                  </button>
                 </div>
               </div>
 
@@ -1590,9 +1653,7 @@
                   <span id="request-method" class="method-badge">GET</span>
                   <code id="request-url" class="request-url">https://api.example.com/v1/users</code>
                   <button id="send-request" class="send-button" type="button">
-                    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                      <path d="M3 8h9m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
+                    <span class="icon icon-arrow-right" aria-hidden="true"></span>
                     Send
                   </button>
                 </div>
@@ -1617,7 +1678,9 @@
                   </div>
                   <div class="response-toolbar-right">
                     <span class="response-format">JSON</span>
-                    <button id="copy-response" class="icon-button" type="button" aria-label="Copy response">⧉</button>
+                    <button id="copy-response" class="icon-button" type="button" aria-label="Copy response">
+                      <span class="icon icon-copy" aria-hidden="true"></span>
+                    </button>
                   </div>
                 </div>
                 <div id="response-body" class="response-body"></div>
@@ -1782,10 +1845,7 @@
           card.setAttribute("aria-label", `Open ${project.name}`);
           card.innerHTML = `
             <span class="folder-icon" aria-hidden="true">
-              <svg viewBox="0 0 20 20" fill="none">
-                <path d="M2.4 5.3c0-.72.58-1.3 1.3-1.3h4.05l1.75 1.8h6.8c.72 0 1.3.58 1.3 1.3v7.55c0 .72-.58 1.3-1.3 1.3H3.7c-.72 0-1.3-.58-1.3-1.3V5.3Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/>
-                <path d="M2.6 7h14.7" stroke="currentColor" stroke-width="1.1"/>
-              </svg>
+              <span class="icon icon-folder" aria-hidden="true"></span>
             </span>
             <span class="project-main">
               <span class="project-title-row">
@@ -1799,7 +1859,9 @@
               <span class="meta-dot" aria-hidden="true"></span>
               <span>${endpointCount} ${endpointCount === 1 ? "request" : "requests"}</span>
             </span>
-            <span class="card-arrow" aria-hidden="true">→</span>
+            <span class="card-arrow" aria-hidden="true">
+              <span class="icon icon-arrow-right"></span>
+            </span>
           `;
           card.addEventListener("click", () => openProject(project));
           projectList.append(card);
@@ -1856,7 +1918,7 @@
           );
           const summary = document.createElement("summary");
           summary.innerHTML = `
-            <span class="file-chevron" aria-hidden="true">▸</span>
+            <span class="icon icon-chevron-right file-chevron" aria-hidden="true"></span>
             <span class="file-icon" aria-hidden="true">.H</span>
             <span class="file-name">${escapeHtml(file.name)}</span>
             <span class="file-endpoint-count">${file.endpoints.length}</span>
