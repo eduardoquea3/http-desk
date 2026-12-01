@@ -29,6 +29,9 @@ enum UiIcon {
     ArrowLeft,
     ArrowRight,
     Plus,
+    WindowMinimize,
+    WindowMaximize,
+    WindowClose,
 }
 
 fn ui_icon(icon: UiIcon, size: f32, color: u32) -> impl IntoElement {
@@ -39,9 +42,153 @@ fn ui_icon(icon: UiIcon, size: f32, color: u32) -> impl IntoElement {
         UiIcon::ArrowLeft => include_bytes!("../assets/icons/arrow-left.svg"),
         UiIcon::ArrowRight => include_bytes!("../assets/icons/arrow-right.svg"),
         UiIcon::Plus => include_bytes!("../assets/icons/plus.svg"),
+        UiIcon::WindowMinimize => include_bytes!("../assets/icons/window-minimize.svg"),
+        UiIcon::WindowMaximize => include_bytes!("../assets/icons/window-maximize.svg"),
+        UiIcon::WindowClose => include_bytes!("../assets/icons/window-close.svg"),
     };
 
     svg().data(data).size(px(size)).text_color(rgb(color))
+}
+
+fn window_control_button(
+    id: &'static str,
+    label: &'static str,
+    area: gpui::WindowControlArea,
+    icon: UiIcon,
+) -> impl IntoElement {
+    let hover_background = if matches!(icon, UiIcon::WindowClose) {
+        0xc42b1c
+    } else {
+        0x252b37
+    };
+
+    div()
+        .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(label)
+        .focusable()
+        .window_control_area(area)
+        .occlude()
+        .w(px(46.))
+        .h_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .hover(|style| style.bg(rgb(hover_background)))
+        .child(ui_icon(icon, 10., 0xbac3cf))
+}
+
+fn window_caption_controls() -> impl IntoElement {
+    div()
+        .h_full()
+        .flex()
+        .when(cfg!(target_os = "windows"), |controls| {
+            controls
+                .ml_2()
+                .child(window_control_button(
+                    "window-minimize",
+                    "Minimize window",
+                    gpui::WindowControlArea::Min,
+                    UiIcon::WindowMinimize,
+                ))
+                .child(window_control_button(
+                    "window-maximize",
+                    "Maximize window",
+                    gpui::WindowControlArea::Max,
+                    UiIcon::WindowMaximize,
+                ))
+                .child(window_control_button(
+                    "window-close",
+                    "Close window",
+                    gpui::WindowControlArea::Close,
+                    UiIcon::WindowClose,
+                ))
+        })
+}
+
+fn window_drag_region() -> impl IntoElement {
+    div()
+        .flex_1()
+        .h_full()
+        .when(cfg!(target_os = "windows"), |region| {
+            region.window_control_area(gpui::WindowControlArea::Drag)
+        })
+}
+
+fn app_titlebar() -> impl IntoElement {
+    div()
+        .w_full()
+        .h(px(40.))
+        .pl_6()
+        .border_b_1()
+        .border_color(rgb(0x252b37))
+        .bg(rgb(0x0f1219))
+        .flex()
+        .items_center()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(
+                    div()
+                        .size(px(28.))
+                        .rounded_md()
+                        .border_1()
+                        .border_color(rgb(0x536d38))
+                        .bg(rgb(0x1a2417))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_xs()
+                        .font_weight(gpui::FontWeight::BOLD)
+                        .text_color(rgb(0xb6f36b))
+                        .child("H/"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .font_weight(gpui::FontWeight::BOLD)
+                                .child("HTTP Desk"),
+                        )
+                        .child(div().size(px(1.)).h(px(14.)).bg(rgb(0x303743)))
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .font_weight(gpui::FontWeight::MEDIUM)
+                                .text_color(rgb(0x8c95a5))
+                                .child("Local API workspace"),
+                        ),
+                ),
+        )
+        .child(window_drag_region())
+        .child(
+            div()
+                .h_full()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(
+                    div()
+                        .px_2()
+                        .py_1()
+                        .rounded_full()
+                        .border_1()
+                        .border_color(rgb(0x252b37))
+                        .bg(rgb(0x11141b))
+                        .text_size(px(11.))
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_color(rgb(0x8c95a5))
+                        .child("Interface concept"),
+                )
+                .child(window_caption_controls()),
+        )
 }
 
 const WIDE_GRID_MIN_WIDTH: f32 = 1200.0;
@@ -198,70 +345,7 @@ impl Render for HttpDesk {
             .text_color(rgb(0xeef1f6))
             .flex()
             .flex_col()
-            .child(
-                div()
-                    .w_full()
-                    .h(px(58.))
-                    .px_6()
-                    .border_b_1()
-                    .border_color(rgb(0x252b37))
-                    .bg(rgb(0x0f1219))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_3()
-                            .child(
-                                div()
-                                    .size(px(28.))
-                                    .rounded_md()
-                                    .border_1()
-                                    .border_color(rgb(0x536d38))
-                                    .bg(rgb(0x1a2417))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .text_xs()
-                                    .font_weight(gpui::FontWeight::BOLD)
-                                    .text_color(rgb(0xb6f36b))
-                                    .child("H/"),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap_3()
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .font_weight(gpui::FontWeight::BOLD)
-                                            .child("HTTP Desk"),
-                                    )
-                                    .child(div().size(px(1.)).h(px(14.)).bg(rgb(0x303743)))
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(rgb(0x8c95a5))
-                                            .child("Local API workspace"),
-                                    ),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .px_3()
-                            .py_1()
-                            .rounded_full()
-                            .border_1()
-                            .border_color(rgb(0x252b37))
-                            .bg(rgb(0x11141b))
-                            .text_xs()
-                            .text_color(rgb(0x8c95a5))
-                            .child("Local workspace"),
-                    ),
-            )
+            .child(app_titlebar())
             .child(
                 div()
                     .flex_1()
@@ -720,6 +804,7 @@ impl HttpDesk {
             .text_color(rgb(0xeef1f6))
             .flex()
             .flex_col()
+            .child(app_titlebar())
             .child(
                 div()
                     .w_full()
@@ -811,6 +896,11 @@ fn main() {
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(gpui::TitlebarOptions {
+                    title: Some("HTTP Desk".into()),
+                    appears_transparent: cfg!(target_os = "windows"),
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
             |_, cx| {
