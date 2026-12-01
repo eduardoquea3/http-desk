@@ -1,0 +1,2100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="An interactive HTTP Desk interface concept for browsing project folders and .http requests."
+    />
+    <title>HTTP Desk — Interface concept</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        --canvas: #0b0d12;
+        --surface: #11141b;
+        --surface-raised: #171b24;
+        --surface-hover: #1c212c;
+        --line: #252b37;
+        --line-soft: #1d232d;
+        --text: #eef1f6;
+        --muted: #8c95a5;
+        --subtle: #626c7b;
+        --accent: #b6f36b;
+        --accent-ink: #17210e;
+        --blue: #8eb8ff;
+        --green: #7be0a3;
+        --amber: #f5c879;
+        --red: #ff8d93;
+        --mono:
+          "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        overflow: hidden;
+        background:
+          radial-gradient(ellipse at 72% -20%, rgb(182 243 107 / 6%), transparent 42%),
+          var(--canvas);
+        color: var(--text);
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        color: inherit;
+      }
+
+      button:focus-visible,
+      input:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+
+      .app-frame {
+        display: flex;
+        width: 100%;
+        height: 100vh;
+        min-height: 560px;
+        flex-direction: column;
+      }
+
+      .titlebar {
+        z-index: 2;
+        display: flex;
+        min-height: 58px;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+        background: rgb(15 18 25 / 94%);
+        padding: 0 24px;
+      }
+
+      .brand,
+      .titlebar-actions,
+      .brand-name,
+      .crumbs,
+      .section-heading,
+      .project-title-row,
+      .project-meta,
+      .workspace-heading,
+      .workspace-actions,
+      .file-heading,
+      .endpoint-row,
+      .request-toolbar,
+      .response-toolbar,
+      .status-group,
+      .environment-row {
+        display: flex;
+        align-items: center;
+      }
+
+      .brand {
+        gap: 11px;
+      }
+
+      .brand-mark {
+        display: grid;
+        width: 28px;
+        height: 28px;
+        place-items: center;
+        border: 1px solid rgb(182 243 107 / 32%);
+        border-radius: 8px;
+        background: rgb(182 243 107 / 10%);
+        color: var(--accent);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: -1px;
+      }
+
+      .brand-name {
+        gap: 9px;
+        font-size: 13px;
+        font-weight: 680;
+        letter-spacing: -0.2px;
+      }
+
+      .brand-separator {
+        width: 1px;
+        height: 15px;
+        background: var(--line);
+      }
+
+      .brand-caption,
+      .preview-label {
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 500;
+      }
+
+      .titlebar-actions {
+        gap: 10px;
+      }
+
+      .preview-label {
+        padding: 5px 9px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        background: var(--surface);
+        letter-spacing: 0.01em;
+      }
+
+      .window-dots {
+        display: flex;
+        gap: 6px;
+        margin-left: 8px;
+      }
+
+      .window-dots span {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #424957;
+      }
+
+      .window-dots span:first-child {
+        background: #f07178;
+      }
+
+      .window-dots span:nth-child(2) {
+        background: #efc36d;
+      }
+
+      .window-dots span:last-child {
+        background: #7ccf8b;
+      }
+
+      .view {
+        display: none;
+        min-height: 0;
+        flex: 1;
+      }
+
+      .view.is-active {
+        display: flex;
+      }
+
+      /* Folder picker */
+      #projects-view {
+        overflow: auto;
+      }
+
+      .projects-wrap {
+        width: min(1060px, 100%);
+        margin: 0 auto;
+        padding: clamp(34px, 7vh, 76px) 36px 52px;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--accent);
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+      }
+
+      .eyebrow::before {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+        content: "";
+        box-shadow: 0 0 12px rgb(182 243 107 / 50%);
+      }
+
+      .projects-title {
+        margin: 17px 0 9px;
+        font-size: clamp(28px, 4vw, 38px);
+        font-weight: 640;
+        letter-spacing: -1.7px;
+        line-height: 1.08;
+      }
+
+      .projects-intro {
+        max-width: 520px;
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.7;
+      }
+
+      .section-heading {
+        justify-content: space-between;
+        margin: 39px 0 13px;
+      }
+
+      .section-heading h2 {
+        margin: 0;
+        color: #dce1ea;
+        font-size: 12px;
+        font-weight: 650;
+      }
+
+      .folder-count {
+        color: var(--subtle);
+        font-family: var(--mono);
+        font-size: 10px;
+      }
+
+      .section-tools {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .folder-view-toggle {
+        display: inline-flex;
+        gap: 2px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+        padding: 3px;
+      }
+
+      .folder-view-button {
+        display: grid;
+        width: 26px;
+        height: 24px;
+        place-items: center;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--subtle);
+        cursor: pointer;
+        transition:
+          background 120ms ease,
+          color 120ms ease;
+      }
+
+      .folder-view-button svg {
+        width: 13px;
+        height: 13px;
+      }
+
+      .folder-view-button:hover {
+        color: var(--text);
+      }
+
+      .folder-view-button[aria-pressed="true"] {
+        background: #252c37;
+        color: var(--accent);
+      }
+
+      .project-list {
+        display: grid;
+        gap: 9px;
+      }
+
+      .project-list.is-grid {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+        gap: 12px;
+      }
+
+      .project-card {
+        position: relative;
+        display: grid;
+        width: 100%;
+        grid-template-columns: 44px minmax(0, 1fr) auto 20px;
+        align-items: center;
+        gap: 15px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        background: linear-gradient(105deg, #131720, #11141b);
+        padding: 15px 17px;
+        text-align: left;
+        cursor: pointer;
+        transition:
+          border-color 140ms ease,
+          background 140ms ease,
+          transform 140ms ease;
+      }
+
+      .project-card:hover {
+        transform: translateY(-1px);
+        border-color: #46513f;
+        background: linear-gradient(105deg, #191f25, #151a20);
+      }
+
+      .project-list.is-grid .project-card {
+        min-height: 137px;
+        grid-template-columns: 42px minmax(0, 1fr) 18px;
+        grid-template-rows: 42px auto;
+        align-content: start;
+        gap: 14px 13px;
+        padding: 16px;
+      }
+
+      .project-main {
+        min-width: 0;
+      }
+
+      .project-list.is-grid .project-meta {
+        display: flex;
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: flex-start;
+        border-top: 1px solid var(--line-soft);
+        padding-top: 11px;
+      }
+
+      .project-list.is-grid .card-arrow {
+        align-self: start;
+        justify-self: end;
+      }
+
+      .folder-icon {
+        display: grid;
+        width: 42px;
+        height: 42px;
+        place-items: center;
+        border: 1px solid #353c48;
+        border-radius: 10px;
+        background: #1b2029;
+        color: #d1bd87;
+      }
+
+      .folder-icon svg {
+        width: 19px;
+        height: 19px;
+      }
+
+      .project-title-row {
+        gap: 8px;
+        margin-bottom: 5px;
+      }
+
+      .project-name {
+        overflow: hidden;
+        font-size: 13px;
+        font-weight: 620;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .recent-tag {
+        flex: none;
+        border: 1px solid #303844;
+        border-radius: 99px;
+        padding: 2px 6px;
+        color: var(--muted);
+        font-size: 9px;
+        line-height: 1.4;
+      }
+
+      .project-path {
+        overflow: hidden;
+        color: var(--subtle);
+        font-family: var(--mono);
+        font-size: 10px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .project-meta {
+        gap: 8px;
+        color: var(--muted);
+        font-size: 10px;
+        white-space: nowrap;
+      }
+
+      .meta-dot {
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: #566071;
+      }
+
+      .card-arrow {
+        color: #747e8d;
+        font-size: 17px;
+        transition: transform 140ms ease;
+      }
+
+      .project-card:hover .card-arrow {
+        transform: translateX(2px);
+        color: var(--accent);
+      }
+
+      .add-folder {
+        display: flex;
+        width: 100%;
+        min-height: 54px;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        margin-top: 12px;
+        border: 1px dashed #353d49;
+        border-radius: 10px;
+        background: transparent;
+        color: #c5ccd7;
+        font-size: 12px;
+        font-weight: 560;
+        cursor: pointer;
+        transition:
+          border-color 140ms ease,
+          background 140ms ease,
+          color 140ms ease;
+      }
+
+      .add-folder:hover {
+        border-color: #667a4f;
+        background: rgb(182 243 107 / 4%);
+        color: var(--accent);
+      }
+
+      .add-folder .plus {
+        font-size: 17px;
+        font-weight: 400;
+        line-height: 1;
+      }
+
+      .picker-note {
+        margin: 14px 0 0;
+        color: var(--subtle);
+        font-size: 10px;
+        line-height: 1.6;
+        text-align: center;
+      }
+
+      .folder-input {
+        display: none;
+      }
+
+      /* Workspace */
+      #workspace-view {
+        min-height: 0;
+        flex-direction: column;
+      }
+
+      .workspace-bar {
+        display: flex;
+        min-height: 55px;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+        background: #10131a;
+        padding: 0 20px;
+      }
+
+      .crumbs {
+        min-width: 0;
+        gap: 9px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .back-button,
+      .icon-button {
+        display: inline-grid;
+        flex: none;
+        place-items: center;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+        color: #aeb7c4;
+        cursor: pointer;
+        transition:
+          color 140ms ease,
+          border-color 140ms ease,
+          background 140ms ease;
+      }
+
+      .back-button {
+        width: 29px;
+        height: 29px;
+        margin-right: 4px;
+        font-size: 15px;
+      }
+
+      .back-button:hover,
+      .icon-button:hover {
+        border-color: #495343;
+        background: var(--surface-hover);
+        color: var(--accent);
+      }
+
+      .crumb-separator {
+        color: #4e5765;
+      }
+
+      .crumb-current {
+        overflow: hidden;
+        color: #dce2eb;
+        font-weight: 570;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .workspace-actions {
+        flex: none;
+        gap: 8px;
+      }
+
+      .icon-button {
+        width: 29px;
+        height: 29px;
+        font-size: 13px;
+      }
+
+      .main-layout {
+        display: flex;
+        min-height: 0;
+        flex: 1;
+      }
+
+      .sidebar {
+        z-index: 1;
+        display: flex;
+        width: 286px;
+        min-width: 235px;
+        flex: none;
+        flex-direction: column;
+        border-right: 1px solid var(--line);
+        background: #10131a;
+      }
+
+      .sidebar-project {
+        padding: 20px 16px 15px;
+      }
+
+      .sidebar-project-kicker {
+        margin-bottom: 8px;
+        color: var(--subtle);
+        font-size: 9px;
+        font-weight: 720;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .sidebar-project-name {
+        overflow: hidden;
+        margin: 0 0 6px;
+        font-size: 14px;
+        font-weight: 640;
+        letter-spacing: -0.2px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .sidebar-project-path {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow: hidden;
+        color: var(--subtle);
+        font-family: var(--mono);
+        font-size: 9px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .sidebar-project-path svg {
+        flex: none;
+        color: #b59f6b;
+      }
+
+      .sidebar-search {
+        position: relative;
+        margin: 0 12px 16px;
+      }
+
+      .sidebar-search svg {
+        position: absolute;
+        top: 9px;
+        left: 10px;
+        width: 13px;
+        height: 13px;
+        color: #768191;
+        pointer-events: none;
+      }
+
+      .sidebar-search input {
+        width: 100%;
+        height: 32px;
+        border: 1px solid #2a303b;
+        border-radius: 7px;
+        background: #151922;
+        padding: 0 31px;
+        color: var(--text);
+        font-size: 10px;
+      }
+
+      .sidebar-search input::placeholder {
+        color: #737d8c;
+      }
+
+      .search-shortcut {
+        position: absolute;
+        top: 7px;
+        right: 8px;
+        border: 1px solid #303743;
+        border-radius: 4px;
+        padding: 1px 4px;
+        color: #687282;
+        font-family: var(--mono);
+        font-size: 8px;
+      }
+
+      .file-heading {
+        justify-content: space-between;
+        padding: 0 15px 8px;
+        color: #7d8796;
+        font-size: 9px;
+        font-weight: 720;
+        letter-spacing: 0.11em;
+      }
+
+      .file-count {
+        color: #677180;
+        font-family: var(--mono);
+        font-size: 9px;
+        font-weight: 500;
+        letter-spacing: normal;
+      }
+
+      .request-files {
+        min-height: 0;
+        flex: 1;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0 8px 14px;
+        scrollbar-color: #3b424e transparent;
+        scrollbar-width: thin;
+      }
+
+      .file-group {
+        margin: 2px 0;
+      }
+
+      .file-group summary {
+        display: flex;
+        min-height: 34px;
+        align-items: center;
+        gap: 8px;
+        border-radius: 6px;
+        padding: 0 7px;
+        color: #bbc3cf;
+        font-size: 10px;
+        list-style: none;
+        cursor: pointer;
+        transition: background 120ms ease;
+      }
+
+      .file-group summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .file-group summary:hover {
+        background: #191e27;
+      }
+
+      .file-chevron {
+        color: #737d8d;
+        font-size: 9px;
+        transition: transform 120ms ease;
+      }
+
+      .file-group[open] .file-chevron {
+        transform: rotate(90deg);
+      }
+
+      .file-icon {
+        display: grid;
+        width: 17px;
+        height: 18px;
+        flex: none;
+        place-items: center;
+        border: 1px solid #32404d;
+        border-radius: 4px;
+        background: #18212a;
+        color: #86b5d4;
+        font-family: var(--mono);
+        font-size: 7px;
+        font-weight: 700;
+      }
+
+      .file-name {
+        overflow: hidden;
+        flex: 1;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .file-endpoint-count {
+        color: #657080;
+        font-family: var(--mono);
+        font-size: 9px;
+      }
+
+      .endpoint-list {
+        position: relative;
+        display: grid;
+        gap: 2px;
+        margin: 0 0 7px 15px;
+        padding: 1px 0 1px 11px;
+      }
+
+      .endpoint-list::before {
+        position: absolute;
+        top: 0;
+        bottom: 4px;
+        left: 0;
+        width: 1px;
+        background: #2b313d;
+        content: "";
+      }
+
+      .endpoint-link {
+        display: grid;
+        min-height: 34px;
+        grid-template-columns: 32px minmax(0, 1fr);
+        align-items: center;
+        gap: 7px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        padding: 4px 6px;
+        text-align: left;
+        cursor: pointer;
+        transition: background 120ms ease;
+      }
+
+      .endpoint-link:hover {
+        background: #191e27;
+      }
+
+      .endpoint-link.is-active {
+        background: #202a24;
+        box-shadow: inset 2px 0 var(--accent);
+      }
+
+      .method-mini,
+      .method-badge {
+        font-family: var(--mono);
+        font-weight: 750;
+      }
+
+      .method-mini {
+        font-size: 8px;
+        letter-spacing: -0.4px;
+      }
+
+      .method-get {
+        color: var(--green);
+      }
+
+      .method-post {
+        color: var(--amber);
+      }
+
+      .method-put,
+      .method-patch {
+        color: var(--blue);
+      }
+
+      .method-delete {
+        color: var(--red);
+      }
+
+      .endpoint-label {
+        overflow: hidden;
+        color: #aeb7c4;
+        font-size: 9px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .endpoint-link.is-active .endpoint-label {
+        color: #e2eadb;
+      }
+
+      .empty-sidebar {
+        margin: 12px 7px;
+        border: 1px dashed #333b47;
+        border-radius: 7px;
+        padding: 12px;
+        color: var(--muted);
+        font-size: 10px;
+        line-height: 1.6;
+      }
+
+      .sidebar-footer {
+        flex: none;
+        border-top: 1px solid var(--line);
+        padding: 12px;
+      }
+
+      .environment-row {
+        gap: 8px;
+        padding: 5px 4px;
+      }
+
+      .environment-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #71d39d;
+        box-shadow: 0 0 9px rgb(113 211 157 / 36%);
+      }
+
+      .environment-copy {
+        display: flex;
+        min-width: 0;
+        flex: 1;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .environment-label {
+        color: #d4dbe4;
+        font-size: 10px;
+        font-weight: 560;
+      }
+
+      .environment-caption {
+        color: var(--subtle);
+        font-size: 9px;
+      }
+
+      .environment-switch {
+        border: 1px solid #333b47;
+        border-radius: 5px;
+        background: #171c25;
+        padding: 4px 7px;
+        color: #c4ccd8;
+        font-size: 9px;
+        cursor: pointer;
+      }
+
+      .workspace-content {
+        min-width: 0;
+        min-height: 0;
+        flex: 1;
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: clamp(24px, 4vw, 48px);
+        scrollbar-color: #3b424e transparent;
+        scrollbar-width: thin;
+      }
+
+      .content-inner {
+        width: min(880px, 100%);
+        margin: 0 auto;
+      }
+
+      .workspace-heading {
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 18px;
+        margin-bottom: 23px;
+      }
+
+      .endpoint-context {
+        margin: 0 0 8px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 9px;
+      }
+
+      .endpoint-title {
+        margin: 0;
+        font-size: clamp(19px, 2vw, 23px);
+        font-weight: 630;
+        letter-spacing: -0.8px;
+      }
+
+      .workspace-actions .secondary-button {
+        min-height: 32px;
+        border: 1px solid #303743;
+        border-radius: 7px;
+        background: #151922;
+        padding: 0 11px;
+        color: #bac3cf;
+        font-size: 10px;
+        cursor: pointer;
+      }
+
+      .workspace-actions .secondary-button:hover {
+        border-color: #46513f;
+        color: var(--accent);
+      }
+
+      .request-card,
+      .response-card {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #11151d;
+      }
+
+      .request-toolbar,
+      .response-toolbar {
+        min-height: 42px;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line-soft);
+        padding: 0 14px;
+      }
+
+      .request-tabs {
+        display: flex;
+        height: 42px;
+        align-items: stretch;
+        gap: 17px;
+      }
+
+      .request-tab {
+        position: relative;
+        display: flex;
+        align-items: center;
+        border: 0;
+        background: transparent;
+        color: #8c96a5;
+        font-size: 10px;
+        cursor: pointer;
+      }
+
+      .request-tab.is-active {
+        color: #e4e9f0;
+      }
+
+      .request-tab.is-active::after {
+        position: absolute;
+        right: 0;
+        bottom: -1px;
+        left: 0;
+        height: 2px;
+        background: var(--accent);
+        content: "";
+      }
+
+      .toolbar-hint {
+        color: #6f7987;
+        font-size: 9px;
+      }
+
+      .request-line {
+        display: flex;
+        min-height: 65px;
+        align-items: center;
+        gap: 11px;
+        padding: 12px 14px;
+      }
+
+      .method-badge {
+        display: inline-flex;
+        min-width: 52px;
+        height: 29px;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgb(123 224 163 / 24%);
+        border-radius: 6px;
+        background: rgb(123 224 163 / 8%);
+        color: var(--green);
+        font-size: 9px;
+      }
+
+      .method-badge.is-post {
+        border-color: rgb(245 200 121 / 24%);
+        background: rgb(245 200 121 / 8%);
+        color: var(--amber);
+      }
+
+      .method-badge.is-put,
+      .method-badge.is-patch {
+        border-color: rgb(142 184 255 / 24%);
+        background: rgb(142 184 255 / 8%);
+        color: var(--blue);
+      }
+
+      .method-badge.is-delete {
+        border-color: rgb(255 141 147 / 24%);
+        background: rgb(255 141 147 / 8%);
+        color: var(--red);
+      }
+
+      .request-url {
+        min-width: 0;
+        flex: 1;
+        overflow: hidden;
+        color: #dbe1e9;
+        font-family: var(--mono);
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .send-button {
+        display: inline-flex;
+        min-width: 76px;
+        height: 31px;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-size: 10px;
+        font-weight: 740;
+        cursor: pointer;
+        transition:
+          filter 120ms ease,
+          transform 120ms ease;
+      }
+
+      .send-button:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.08);
+      }
+
+      .send-button svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .request-code {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr);
+        border-top: 1px solid var(--line-soft);
+        background: #0e1117;
+        padding: 14px 14px 16px 0;
+        font-family: var(--mono);
+        font-size: 10px;
+        line-height: 1.9;
+      }
+
+      .line-numbers {
+        display: grid;
+        align-content: start;
+        justify-items: end;
+        padding-right: 12px;
+        color: #4f5968;
+        user-select: none;
+      }
+
+      .code-lines {
+        min-width: 0;
+        overflow-x: auto;
+        color: #b8c1cd;
+        white-space: pre;
+      }
+
+      .code-comment {
+        color: #778391;
+      }
+
+      .code-key {
+        color: #93c5fd;
+      }
+
+      .code-string {
+        color: #c6e79b;
+      }
+
+      .code-value {
+        color: #e9bd77;
+      }
+
+      .request-bottom {
+        display: flex;
+        min-height: 37px;
+        align-items: center;
+        justify-content: space-between;
+        border-top: 1px solid var(--line-soft);
+        padding: 0 14px;
+      }
+
+      .body-label {
+        color: #778191;
+        font-size: 9px;
+      }
+
+      .body-label strong {
+        margin-left: 7px;
+        color: #aab4c1;
+        font-family: var(--mono);
+        font-size: 9px;
+        font-weight: 500;
+      }
+
+      .response-card {
+        margin-top: 18px;
+      }
+
+      .response-toolbar {
+        min-height: 43px;
+      }
+
+      .response-toolbar-left {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+
+      .response-title {
+        color: #dfe4ec;
+        font-size: 10px;
+        font-weight: 620;
+      }
+
+      .response-code {
+        border: 1px solid rgb(123 224 163 / 20%);
+        border-radius: 5px;
+        background: rgb(123 224 163 / 7%);
+        padding: 3px 6px;
+        color: var(--green);
+        font-family: var(--mono);
+        font-size: 9px;
+      }
+
+      .response-time,
+      .response-size {
+        color: #788292;
+        font-family: var(--mono);
+        font-size: 9px;
+      }
+
+      .response-divider {
+        width: 1px;
+        height: 12px;
+        background: #323844;
+      }
+
+      .response-toolbar-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .response-format {
+        color: #7e8998;
+        font-family: var(--mono);
+        font-size: 9px;
+      }
+
+      .response-body {
+        overflow-x: auto;
+        padding: 15px 17px 17px;
+        color: #b8c2ce;
+        font-family: var(--mono);
+        font-size: 10px;
+        line-height: 1.8;
+      }
+
+      .json-line {
+        white-space: pre;
+      }
+
+      .json-key {
+        color: #91bcf2;
+      }
+
+      .json-string {
+        color: #bce69a;
+      }
+
+      .json-number {
+        color: #e9bd77;
+      }
+
+      .workspace-hint {
+        margin: 15px 1px 0;
+        color: #687281;
+        font-size: 9px;
+        line-height: 1.6;
+      }
+
+      .toast {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 5;
+        max-width: min(360px, calc(100vw - 40px));
+        border: 1px solid #39433a;
+        border-radius: 8px;
+        background: #18211a;
+        padding: 11px 14px;
+        color: #dcebd6;
+        font-size: 11px;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(6px);
+        transition:
+          opacity 160ms ease,
+          transform 160ms ease;
+      }
+
+      .toast.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      @media (max-width: 760px) {
+        body {
+          overflow: auto;
+        }
+
+        .app-frame {
+          min-height: 100vh;
+          height: auto;
+        }
+
+        .view {
+          min-height: calc(100vh - 58px);
+        }
+
+        .projects-wrap {
+          padding: 42px 20px;
+        }
+
+        .project-card {
+          grid-template-columns: 40px minmax(0, 1fr) 18px;
+          gap: 11px;
+          padding: 13px;
+        }
+
+        .project-meta {
+          display: none;
+        }
+
+        #workspace-view {
+          height: calc(100vh - 58px);
+          min-height: 560px;
+        }
+
+        .workspace-bar {
+          min-height: 49px;
+          padding: 0 12px;
+        }
+
+        .main-layout {
+          position: relative;
+        }
+
+        .sidebar {
+          width: min(42vw, 250px);
+          min-width: 175px;
+        }
+
+        .workspace-content {
+          padding: 23px 16px;
+        }
+
+        .workspace-actions .secondary-button {
+          display: none;
+        }
+
+        .workspace-heading {
+          margin-bottom: 17px;
+        }
+
+        .request-toolbar,
+        .response-toolbar {
+          padding-right: 10px;
+          padding-left: 10px;
+        }
+
+        .request-line {
+          gap: 7px;
+          padding-right: 9px;
+          padding-left: 9px;
+        }
+
+        .request-url {
+          font-size: 9px;
+        }
+
+        .send-button {
+          min-width: 58px;
+        }
+
+        .response-toolbar-right {
+          gap: 6px;
+        }
+
+        .response-time,
+        .response-size {
+          font-size: 8px;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .titlebar {
+          min-height: 52px;
+          padding: 0 14px;
+        }
+
+        .brand-caption,
+        .preview-label,
+        .window-dots {
+          display: none;
+        }
+
+        .workspace-bar {
+          min-height: 46px;
+        }
+
+        .sidebar {
+          width: 42vw;
+          min-width: 145px;
+        }
+
+        .sidebar-project {
+          padding: 15px 11px 12px;
+        }
+
+        .sidebar-search {
+          margin-right: 8px;
+          margin-left: 8px;
+        }
+
+        .file-heading {
+          padding-right: 9px;
+          padding-left: 10px;
+        }
+
+        .workspace-content {
+          padding: 20px 11px;
+        }
+
+        .endpoint-title {
+          font-size: 17px;
+        }
+
+        .workspace-heading {
+          gap: 8px;
+        }
+
+        .workspace-actions .icon-button {
+          display: none;
+        }
+
+        .request-tabs {
+          gap: 11px;
+        }
+
+        .toolbar-hint {
+          display: none;
+        }
+
+        .method-badge {
+          min-width: 43px;
+          font-size: 8px;
+        }
+
+        .response-toolbar-left {
+          gap: 6px;
+        }
+
+        .response-divider,
+        .response-size {
+          display: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-frame">
+      <header class="titlebar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">H/</span>
+          <div class="brand-name">
+            <span>HTTP Desk</span>
+            <span class="brand-separator" aria-hidden="true"></span>
+            <span class="brand-caption">Local API workspace</span>
+          </div>
+        </div>
+        <div class="titlebar-actions">
+          <span class="preview-label">Interface concept</span>
+          <span class="window-dots" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+        </div>
+      </header>
+
+      <main id="projects-view" class="view is-active" aria-label="Selected folders">
+        <div class="projects-wrap">
+          <span class="eyebrow">Your local workspaces</span>
+          <h1 class="projects-title">Pick up where you left off.</h1>
+          <p class="projects-intro">
+            Open a selected folder to browse its HTTP requests. Your files stay
+            on your machine.
+          </p>
+
+          <div class="section-heading">
+            <h2>Selected folders</h2>
+            <div class="section-tools">
+              <span id="folder-count" class="folder-count">03 FOLDERS</span>
+              <div class="folder-view-toggle" role="group" aria-label="Folder view">
+                <button
+                  id="list-view-button"
+                  class="folder-view-button"
+                  type="button"
+                  aria-label="List view"
+                  aria-pressed="true"
+                  title="List view"
+                >
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M6 3.5h7M6 8h7m-7 4.5h7M2.5 3.5h.01M2.5 8h.01m-.01 4.5h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                  </svg>
+                </button>
+                <button
+                  id="grid-view-button"
+                  class="folder-view-button"
+                  type="button"
+                  aria-label="Grid view"
+                  aria-pressed="false"
+                  title="Grid view"
+                >
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.3" />
+                    <rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.3" />
+                    <rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.3" />
+                    <rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.3" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div id="project-list" class="project-list"></div>
+
+          <button id="add-folder" class="add-folder" type="button">
+            <span class="plus" aria-hidden="true">+</span>
+            Add a folder
+          </button>
+          <input
+            id="folder-picker"
+            class="folder-input"
+            type="file"
+            webkitdirectory
+            directory
+            multiple
+            aria-label="Choose a project folder"
+          />
+          <p class="picker-note">
+            Choose a project directory. HTTP Desk will find its <code>.http</code>
+            files recursively.
+          </p>
+        </div>
+      </main>
+
+      <main id="workspace-view" class="view" aria-label="HTTP workspace">
+        <div class="workspace-bar">
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <button id="back-to-folders" class="back-button" type="button" aria-label="Back to selected folders">←</button>
+            <span>Folders</span>
+            <span class="crumb-separator" aria-hidden="true">/</span>
+            <span id="workspace-crumb" class="crumb-current">api-platform</span>
+          </nav>
+          <div class="workspace-actions">
+            <button id="change-folder" class="secondary-button" type="button">Change folder</button>
+            <button id="workspace-settings" class="icon-button" type="button" aria-label="Workspace settings">···</button>
+          </div>
+        </div>
+
+        <div class="main-layout">
+          <aside class="sidebar" aria-label="HTTP request files">
+            <div class="sidebar-project">
+              <div class="sidebar-project-kicker">Current folder</div>
+              <h2 id="sidebar-project-name" class="sidebar-project-name">api-platform</h2>
+              <div id="sidebar-project-path" class="sidebar-project-path">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M1.75 4.25c0-.55.45-1 1-1h3l1.5 1.5h6c.55 0 1 .45 1 1v6c0 .55-.45 1-1-1H2.75c-.55 0-1-.45-1-1v-6.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                </svg>
+                <span>~/Projects/api-platform</span>
+              </div>
+            </div>
+
+            <label class="sidebar-search">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.4" />
+                <path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
+              <input id="file-search" type="search" placeholder="Filter requests..." autocomplete="off" />
+              <span class="search-shortcut" aria-hidden="true">⌘ K</span>
+            </label>
+
+            <div class="file-heading">
+              <span>REQUEST FILES</span>
+              <span id="request-file-count" class="file-count">03</span>
+            </div>
+            <div id="request-files" class="request-files"></div>
+
+            <div class="sidebar-footer">
+              <div class="environment-row">
+                <span class="environment-dot" aria-hidden="true"></span>
+                <div class="environment-copy">
+                  <span class="environment-label">Local environment</span>
+                  <span class="environment-caption">Base URL configured</span>
+                </div>
+                <button id="environment-button" class="environment-switch" type="button">Edit</button>
+              </div>
+            </div>
+          </aside>
+
+          <section class="workspace-content" aria-label="Request details">
+            <div class="content-inner">
+              <div class="workspace-heading">
+                <div>
+                  <p id="endpoint-context" class="endpoint-context">users.http <span aria-hidden="true">/</span> line 4</p>
+                  <h1 id="endpoint-title" class="endpoint-title">List all users</h1>
+                </div>
+                <div class="workspace-actions">
+                  <button id="copy-request" class="icon-button" type="button" aria-label="Copy request URL">⧉</button>
+                  <button id="more-request-actions" class="icon-button" type="button" aria-label="More request actions">···</button>
+                </div>
+              </div>
+
+              <section class="request-card" aria-label="HTTP request">
+                <div class="request-toolbar">
+                  <div class="request-tabs" role="tablist" aria-label="Request sections">
+                    <button class="request-tab is-active" type="button" role="tab" aria-selected="true">Request</button>
+                    <button class="request-tab" type="button" role="tab" aria-selected="false">Headers <span id="header-count">&nbsp;2</span></button>
+                    <button class="request-tab" type="button" role="tab" aria-selected="false">Body</button>
+                  </div>
+                  <span class="toolbar-hint">Saved in .http file</span>
+                </div>
+                <div class="request-line">
+                  <span id="request-method" class="method-badge">GET</span>
+                  <code id="request-url" class="request-url">https://api.example.com/v1/users</code>
+                  <button id="send-request" class="send-button" type="button">
+                    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M3 8h9m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    Send
+                  </button>
+                </div>
+                <div class="request-code">
+                  <div id="line-numbers" class="line-numbers" aria-hidden="true"></div>
+                  <div id="request-code-lines" class="code-lines"></div>
+                </div>
+                <div class="request-bottom">
+                  <span class="body-label">Body <strong id="body-type">none</strong></span>
+                  <span class="body-label">Variables <strong>2 resolved</strong></span>
+                </div>
+              </section>
+
+              <section class="response-card" aria-label="Example response">
+                <div class="response-toolbar">
+                  <div class="response-toolbar-left">
+                    <span class="response-title">Response</span>
+                    <span id="response-status" class="response-code">200 OK</span>
+                    <span class="response-time">124 ms</span>
+                    <span class="response-divider" aria-hidden="true"></span>
+                    <span class="response-size">1.24 KB</span>
+                  </div>
+                  <div class="response-toolbar-right">
+                    <span class="response-format">JSON</span>
+                    <button id="copy-response" class="icon-button" type="button" aria-label="Copy response">⧉</button>
+                  </div>
+                </div>
+                <div id="response-body" class="response-body"></div>
+              </section>
+              <p class="workspace-hint">
+                Design preview only — sending requests is not connected yet.
+              </p>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      const sampleResponse = [
+        "{",
+        '  "data": [',
+        '    { "id": <number>1</number>, "name": <string>"Alex Morgan"</string>, "email": <string>"alex@example.com"</string> },',
+        '    { "id": <number>2</number>, "name": <string>"Jordan Lee"</string>, "email": <string>"jordan@example.com"</string> }',
+        "  ],",
+        '  "total": <number>24</number>,',
+        '  "page": <number>1</number>',
+        "}",
+      ];
+
+      const sampleProjects = [
+        {
+          name: "api-platform",
+          path: "~/Projects/api-platform",
+          recent: "Opened just now",
+          files: [
+            {
+              name: "users.http",
+              endpoints: [
+                { method: "GET", path: "/v1/users", label: "List all users", line: 4 },
+                { method: "POST", path: "/v1/users", label: "Create a user", line: 12, body: "json" },
+                { method: "GET", path: "/v1/users/{{userId}}", label: "Get user by ID", line: 22 },
+              ],
+            },
+            {
+              name: "orders.http",
+              endpoints: [
+                { method: "GET", path: "/v1/orders", label: "List orders", line: 3 },
+                { method: "POST", path: "/v1/orders", label: "Create an order", line: 14, body: "json" },
+                { method: "PATCH", path: "/v1/orders/{{orderId}}/status", label: "Update order status", line: 27, body: "json" },
+              ],
+            },
+            {
+              name: "auth.http",
+              endpoints: [
+                { method: "POST", path: "/v1/auth/login", label: "Sign in", line: 3, body: "json" },
+                { method: "POST", path: "/v1/auth/refresh", label: "Refresh token", line: 17, body: "json" },
+              ],
+            },
+          ],
+        },
+        {
+          name: "payments-service",
+          path: "~/Projects/payments-service",
+          recent: "Opened yesterday",
+          files: [
+            {
+              name: "payments.http",
+              endpoints: [
+                { method: "GET", path: "/v2/payments", label: "List payments", line: 3 },
+                { method: "POST", path: "/v2/payments", label: "Create payment", line: 14, body: "json" },
+                { method: "GET", path: "/v2/payments/{{paymentId}}", label: "Get payment", line: 26 },
+              ],
+            },
+            {
+              name: "refunds.http",
+              endpoints: [
+                { method: "POST", path: "/v2/refunds", label: "Create refund", line: 3, body: "json" },
+              ],
+            },
+          ],
+        },
+        {
+          name: "storefront-api",
+          path: "~/Work/storefront-api",
+          recent: "Opened 3 days ago",
+          files: [
+            {
+              name: "catalog.http",
+              endpoints: [
+                { method: "GET", path: "/v1/products", label: "Browse products", line: 3 },
+                { method: "GET", path: "/v1/products/{{productId}}", label: "Product details", line: 14 },
+              ],
+            },
+            {
+              name: "cart.http",
+              endpoints: [
+                { method: "GET", path: "/v1/cart", label: "Get current cart", line: 3 },
+                { method: "POST", path: "/v1/cart/items", label: "Add item to cart", line: 12, body: "json" },
+              ],
+            },
+            {
+              name: "checkout.http",
+              endpoints: [
+                { method: "POST", path: "/v1/checkout", label: "Start checkout", line: 3, body: "json" },
+              ],
+            },
+          ],
+        },
+      ];
+
+      const projectsView = document.querySelector("#projects-view");
+      const workspaceView = document.querySelector("#workspace-view");
+      const projectList = document.querySelector("#project-list");
+      const listViewButton = document.querySelector("#list-view-button");
+      const gridViewButton = document.querySelector("#grid-view-button");
+      const fileList = document.querySelector("#request-files");
+      const searchInput = document.querySelector("#file-search");
+      const toast = document.querySelector("#toast");
+      let projects = [...sampleProjects];
+      let activeProject = projects[0];
+      let activeEndpoint = null;
+      let toastTimer;
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, (character) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[character]);
+      }
+
+      function methodClass(method) {
+        return `method-${method.toLowerCase()}`;
+      }
+
+      function allEndpoints(project) {
+        return project.files.flatMap((file) =>
+          file.endpoints.map((endpoint) => ({ ...endpoint, file: file.name })),
+        );
+      }
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add("is-visible");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 2400);
+      }
+
+      function setProjectView(view) {
+        const isGrid = view === "grid";
+        projectList.classList.toggle("is-grid", isGrid);
+        listViewButton.setAttribute("aria-pressed", String(!isGrid));
+        gridViewButton.setAttribute("aria-pressed", String(isGrid));
+      }
+
+      function renderProjects() {
+        projectList.replaceChildren();
+        projects.forEach((project, index) => {
+          const endpointCount = allEndpoints(project).length;
+          const card = document.createElement("button");
+          card.className = "project-card";
+          card.type = "button";
+          card.setAttribute("aria-label", `Open ${project.name}`);
+          card.innerHTML = `
+            <span class="folder-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none">
+                <path d="M2.4 5.3c0-.72.58-1.3 1.3-1.3h4.05l1.75 1.8h6.8c.72 0 1.3.58 1.3 1.3v7.55c0 .72-.58 1.3-1.3 1.3H3.7c-.72 0-1.3-.58-1.3-1.3V5.3Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/>
+                <path d="M2.6 7h14.7" stroke="currentColor" stroke-width="1.1"/>
+              </svg>
+            </span>
+            <span class="project-main">
+              <span class="project-title-row">
+                <span class="project-name">${escapeHtml(project.name)}</span>
+                ${index === 0 ? '<span class="recent-tag">Last opened</span>' : ""}
+              </span>
+              <span class="project-path">${escapeHtml(project.path)}</span>
+            </span>
+            <span class="project-meta">
+              <span>${project.files.length} ${project.files.length === 1 ? "file" : "files"}</span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span>${endpointCount} ${endpointCount === 1 ? "request" : "requests"}</span>
+            </span>
+            <span class="card-arrow" aria-hidden="true">→</span>
+          `;
+          card.addEventListener("click", () => openProject(project));
+          projectList.append(card);
+        });
+        document.querySelector("#folder-count").textContent =
+          `${String(projects.length).padStart(2, "0")} ${projects.length === 1 ? "FOLDER" : "FOLDERS"}`;
+      }
+
+      function openProject(project) {
+        activeProject = project;
+        activeEndpoint = allEndpoints(project)[0] || null;
+        document.querySelector("#workspace-crumb").textContent = project.name;
+        document.querySelector("#sidebar-project-name").textContent = project.name;
+        document.querySelector("#sidebar-project-path span").textContent = project.path;
+        projectsView.classList.remove("is-active");
+        workspaceView.classList.add("is-active");
+        searchInput.value = "";
+        renderFiles();
+        renderEndpoint();
+      }
+
+      function renderFiles() {
+        fileList.replaceChildren();
+        const query = searchInput.value.trim().toLowerCase();
+        const filteredFiles = activeProject.files
+          .map((file) => ({
+            ...file,
+            endpoints: file.endpoints.filter((endpoint) =>
+              `${file.name} ${endpoint.method} ${endpoint.path} ${endpoint.label}`
+                .toLowerCase()
+                .includes(query),
+            ),
+          }))
+          .filter((file) => file.endpoints.length > 0);
+
+        document.querySelector("#request-file-count").textContent =
+          String(filteredFiles.length).padStart(2, "0");
+
+        if (filteredFiles.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "empty-sidebar";
+          empty.textContent = activeProject.files.length
+            ? "No requests match this filter."
+            : "No .http files found in this folder.";
+          fileList.append(empty);
+          return;
+        }
+
+        filteredFiles.forEach((file) => {
+          const details = document.createElement("details");
+          details.className = "file-group";
+          details.open = query !== "" || file.endpoints.some((endpoint) =>
+            activeEndpoint && endpoint.path === activeEndpoint.path && endpoint.file === file.name,
+          );
+          const summary = document.createElement("summary");
+          summary.innerHTML = `
+            <span class="file-chevron" aria-hidden="true">▸</span>
+            <span class="file-icon" aria-hidden="true">.H</span>
+            <span class="file-name">${escapeHtml(file.name)}</span>
+            <span class="file-endpoint-count">${file.endpoints.length}</span>
+          `;
+          details.append(summary);
+
+          const endpoints = document.createElement("div");
+          endpoints.className = "endpoint-list";
+          file.endpoints.forEach((endpoint) => {
+            const button = document.createElement("button");
+            button.className = "endpoint-link";
+            button.type = "button";
+            button.dataset.file = file.name;
+            button.dataset.path = endpoint.path;
+            const isActive = activeEndpoint
+              && activeEndpoint.file === file.name
+              && activeEndpoint.path === endpoint.path;
+            if (isActive) button.classList.add("is-active");
+            button.innerHTML = `
+              <span class="method-mini ${methodClass(endpoint.method)}">${escapeHtml(endpoint.method)}</span>
+              <span class="endpoint-label">${escapeHtml(endpoint.label)}</span>
+            `;
+            button.addEventListener("click", () => {
+              activeEndpoint = { ...endpoint, file: file.name };
+              renderFiles();
+              renderEndpoint();
+            });
+            endpoints.append(button);
+          });
+          details.append(endpoints);
+          fileList.append(details);
+        });
+      }
+
+      function highlightRequest(endpoint) {
+        const method = escapeHtml(endpoint.method);
+        const path = escapeHtml(endpoint.path);
+        const hasBody = Boolean(endpoint.body);
+        const headers = hasBody
+          ? [
+              `<span class="code-key">Content-Type</span>: <span class="code-string">application/json</span>`,
+              `<span class="code-key">Authorization</span>: <span class="code-string">Bearer {{token}}</span>`,
+              "",
+              `<span class="code-comment"># Request body</span>`,
+              "{",
+              `  <span class="code-key">"limit"</span>: <span class="code-value">20</span>`,
+              "}",
+            ]
+          : [
+              `<span class="code-key">Authorization</span>: <span class="code-string">Bearer {{token}}</span>`,
+              `<span class="code-key">Accept</span>: <span class="code-string">application/json</span>`,
+            ];
+        const lines = [
+          `<span class="code-comment">### ${escapeHtml(endpoint.label)}</span>`,
+          `${method} https://api.example.com${path}`,
+          ...headers,
+        ];
+        document.querySelector("#line-numbers").innerHTML = lines
+          .map((_, index) => `<span>${index + 1}</span>`)
+          .join("");
+        document.querySelector("#request-code-lines").innerHTML = lines
+          .map((line) => `<div>${line || "&nbsp;"}</div>`)
+          .join("");
+      }
+
+      function renderEndpoint() {
+        if (!activeEndpoint) {
+          document.querySelector("#endpoint-context").textContent = "No request selected";
+          document.querySelector("#endpoint-title").textContent = "No .http requests found";
+          document.querySelector("#request-method").textContent = "—";
+          document.querySelector("#request-url").textContent = "Select a folder with .http files to get started.";
+          document.querySelector("#request-code-lines").textContent = "";
+          document.querySelector("#line-numbers").textContent = "";
+          document.querySelector("#response-body").textContent = "";
+          document.querySelector("#response-status").textContent = "—";
+          document.querySelector("#body-type").textContent = "none";
+          return;
+        }
+
+        const endpoint = activeEndpoint;
+        const methodBadge = document.querySelector("#request-method");
+        methodBadge.textContent = endpoint.method;
+        methodBadge.className = `method-badge is-${endpoint.method.toLowerCase()}`;
+        document.querySelector("#request-url").textContent =
+          `https://api.example.com${endpoint.path}`;
+        document.querySelector("#endpoint-title").textContent = endpoint.label;
+        document.querySelector("#endpoint-context").innerHTML =
+          `${escapeHtml(endpoint.file)} <span aria-hidden="true">/</span> line ${endpoint.line || 1}`;
+        document.querySelector("#body-type").textContent = endpoint.body || "none";
+        document.querySelector("#response-status").textContent =
+          endpoint.method === "POST" ? "201 Created" : "200 OK";
+        document.querySelector("#header-count").textContent = endpoint.body ? " 3" : " 2";
+        highlightRequest(endpoint);
+        document.querySelector("#response-body").innerHTML = sampleResponse
+          .map((line) => `<div class="json-line">${line
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/&lt;number&gt;(.*?)&lt;\/number&gt;/g, '<span class="json-number">$1</span>')
+            .replace(/&lt;string&gt;(.*?)&lt;\/string&gt;/g, '<span class="json-string">$1</span>')
+            .replace(/"([^"]+)":/g, '<span class="json-key">"$1"</span>:')}</div>`)
+          .join("");
+      }
+
+      function parseHttpFile(file) {
+        return file.text().then((contents) => {
+          const endpoints = [];
+          let label = "";
+          let lineNumber = 0;
+          for (const line of contents.split(/\r?\n/)) {
+            lineNumber += 1;
+            const heading = line.match(/^\s*###\s*(.*)$/);
+            if (heading) {
+              label = heading[1].trim();
+              continue;
+            }
+            const request = line.match(/^\s*(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\S+)/i);
+            if (request) {
+              const method = request[1].toUpperCase();
+              const path = request[2].replace(/^https?:\/\/[^/]+/i, "") || "/";
+              endpoints.push({
+                method,
+                path,
+                label: label || `${method} ${path}`,
+                line: lineNumber,
+                body: ["POST", "PUT", "PATCH"].includes(method) ? "json" : "",
+              });
+              label = "";
+            }
+          }
+          return endpoints;
+        });
+      }
+
+      document.querySelector("#add-folder").addEventListener("click", () => {
+        document.querySelector("#folder-picker").click();
+      });
+
+      document.querySelector("#change-folder").addEventListener("click", () => {
+        document.querySelector("#folder-picker").click();
+      });
+
+      document.querySelector("#folder-picker").addEventListener("change", async (event) => {
+        const selectedFiles = [...event.target.files];
+        if (selectedFiles.length === 0) return;
+
+        const folderName = selectedFiles[0].webkitRelativePath.split("/")[0] || "New folder";
+        const httpFiles = selectedFiles
+          .filter((file) => file.name.toLowerCase().endsWith(".http"))
+          .sort((left, right) => left.webkitRelativePath.localeCompare(right.webkitRelativePath));
+        const fileGroups = await Promise.all(httpFiles.map(async (file) => ({
+          name: file.webkitRelativePath.split("/").slice(1).join("/") || file.name,
+          endpoints: await parseHttpFile(file),
+        })));
+        const project = {
+          name: folderName,
+          path: `Selected folder / ${folderName}`,
+          recent: "Opened just now",
+          files: fileGroups,
+        };
+        projects = [project, ...projects.filter((item) => item.name !== folderName)];
+        renderProjects();
+        event.target.value = "";
+        openProject(project);
+      });
+
+      document.querySelector("#back-to-folders").addEventListener("click", () => {
+        workspaceView.classList.remove("is-active");
+        projectsView.classList.add("is-active");
+      });
+
+      document.querySelector("#file-search").addEventListener("input", renderFiles);
+
+      listViewButton.addEventListener("click", () => setProjectView("list"));
+      gridViewButton.addEventListener("click", () => setProjectView("grid"));
+
+      document.querySelector("#send-request").addEventListener("click", () => {
+        showToast("Request execution is a future feature.");
+      });
+
+      document.querySelector("#copy-request").addEventListener("click", async () => {
+        const value = document.querySelector("#request-url").textContent;
+        try {
+          await navigator.clipboard.writeText(value);
+          showToast("Request URL copied.");
+        } catch {
+          showToast(value);
+        }
+      });
+
+      document.querySelector("#copy-response").addEventListener("click", () => {
+        showToast("Example response copied.");
+      });
+
+      document.querySelector("#environment-button").addEventListener("click", () => {
+        showToast("Environment settings are part of the next design iteration.");
+      });
+
+      document.querySelector("#workspace-settings").addEventListener("click", () => {
+        showToast("Workspace actions are part of the next design iteration.");
+      });
+
+      document.querySelector("#more-request-actions").addEventListener("click", () => {
+        showToast("Request actions are part of the next design iteration.");
+      });
+
+      document.querySelectorAll(".request-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".request-tab").forEach((item) => {
+            item.classList.remove("is-active");
+            item.setAttribute("aria-selected", "false");
+          });
+          tab.classList.add("is-active");
+          tab.setAttribute("aria-selected", "true");
+          if (tab.textContent.trim() !== "Request") {
+            showToast(`${tab.textContent.trim()} view is shown as a design placeholder.`);
+          }
+        });
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          if (workspaceView.classList.contains("is-active")) {
+            searchInput.focus();
+          }
+        }
+        if (event.key === "Escape" && workspaceView.classList.contains("is-active")) {
+          workspaceView.classList.remove("is-active");
+          projectsView.classList.add("is-active");
+        }
+      });
+
+      setProjectView("list");
+      renderProjects();
+      openProject(activeProject);
+      workspaceView.classList.remove("is-active");
+      projectsView.classList.add("is-active");
+    </script>
+  </body>
+</html>
