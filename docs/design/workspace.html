@@ -107,7 +107,6 @@
       .brand,
       .titlebar-actions,
       .brand-name,
-      .crumbs,
       .section-heading,
       .project-title-row,
       .project-meta,
@@ -117,8 +116,7 @@
       .endpoint-row,
       .request-toolbar,
       .response-toolbar,
-      .status-group,
-      .environment-row {
+      .status-group {
         display: flex;
         align-items: center;
       }
@@ -516,24 +514,6 @@
         flex-direction: column;
       }
 
-      .workspace-bar {
-        display: flex;
-        min-height: 55px;
-        align-items: center;
-        justify-content: space-between;
-        border-bottom: 1px solid var(--line);
-        background: #10131a;
-        padding: 0 20px;
-      }
-
-      .crumbs {
-        min-width: 0;
-        gap: 9px;
-        color: var(--muted);
-        font-size: 11px;
-      }
-
-      .back-button,
       .icon-button {
         display: inline-grid;
         flex: none;
@@ -549,34 +529,10 @@
           background 140ms ease;
       }
 
-      .back-button {
-        width: 29px;
-        height: 29px;
-        margin-right: 4px;
-      }
-
-      .back-button .icon {
-        width: 15px;
-        height: 15px;
-      }
-
-      .back-button:hover,
       .icon-button:hover {
         border-color: #495343;
         background: var(--surface-hover);
         color: var(--accent);
-      }
-
-      .crumb-separator {
-        color: #4e5765;
-      }
-
-      .crumb-current {
-        overflow: hidden;
-        color: #dce2eb;
-        font-weight: 570;
-        text-overflow: ellipsis;
-        white-space: nowrap;
       }
 
       .workspace-actions {
@@ -598,17 +554,80 @@
         display: flex;
         min-height: 0;
         flex: 1;
+        --sidebar-width: 286px;
       }
 
       .sidebar {
         z-index: 1;
         display: flex;
-        width: 286px;
-        min-width: 235px;
-        flex: none;
+        width: var(--sidebar-width);
+        min-width: 210px;
+        flex: 0 0 var(--sidebar-width);
         flex-direction: column;
-        border-right: 1px solid var(--line);
         background: #10131a;
+      }
+
+      .sidebar-resizer {
+        position: relative;
+        z-index: 2;
+        width: 7px;
+        min-width: 7px;
+        flex: none;
+        cursor: col-resize;
+        touch-action: none;
+        user-select: none;
+      }
+
+      .sidebar-resizer::after {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 3px;
+        width: 1px;
+        background: var(--line);
+        content: "";
+        transition:
+          width 120ms ease,
+          left 120ms ease,
+          background 120ms ease;
+      }
+
+      .sidebar-resizer::before {
+        position: absolute;
+        top: calc(50% - 18px);
+        left: 1px;
+        width: 5px;
+        height: 36px;
+        border: 1px solid #353d49;
+        border-radius: 99px;
+        background: #181d25;
+        content: "";
+      }
+
+      .sidebar-resizer:hover::after,
+      .sidebar-resizer:focus-visible::after,
+      .sidebar-resizer.is-active::after {
+        left: 2px;
+        width: 3px;
+        background: var(--accent);
+      }
+
+      .sidebar-resizer:hover::before,
+      .sidebar-resizer:focus-visible::before,
+      .sidebar-resizer.is-active::before {
+        border-color: #738b4f;
+        background: #222a1b;
+      }
+
+      .sidebar-resizer:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
+
+      body.is-resizing,
+      body.is-resizing * {
+        cursor: col-resize !important;
+        user-select: none !important;
       }
 
       .sidebar-project {
@@ -830,8 +849,7 @@
         box-shadow: inset 2px 0 var(--accent);
       }
 
-      .method-mini,
-      .method-badge {
+      .method-mini {
         font-family: var(--mono);
         font-weight: 750;
       }
@@ -886,52 +904,43 @@
         padding: 12px;
       }
 
-      .environment-row {
-        gap: 8px;
-        padding: 5px 4px;
-      }
-
-      .environment-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: #71d39d;
-        box-shadow: 0 0 9px rgb(113 211 157 / 36%);
-      }
-
-      .environment-copy {
+      .sidebar-back-button {
         display: flex;
-        min-width: 0;
-        flex: 1;
-        flex-direction: column;
-        gap: 3px;
-      }
-
-      .environment-label {
-        color: #d4dbe4;
-        font-size: 10px;
-        font-weight: 560;
-      }
-
-      .environment-caption {
-        color: var(--subtle);
-        font-size: 9px;
-      }
-
-      .environment-switch {
+        width: 100%;
+        min-height: 38px;
+        align-items: center;
+        gap: 9px;
         border: 1px solid #333b47;
-        border-radius: 5px;
+        border-radius: 7px;
         background: #171c25;
-        padding: 4px 7px;
+        padding: 0 10px;
         color: #c4ccd8;
-        font-size: 9px;
+        font-size: 10px;
         cursor: pointer;
+        transition:
+          border-color 140ms ease,
+          background 140ms ease,
+          color 140ms ease;
+      }
+
+      .sidebar-back-button .icon {
+        width: 14px;
+        height: 14px;
+        flex: none;
+      }
+
+      .sidebar-back-button:hover {
+        border-color: #495343;
+        background: var(--surface-hover);
+        color: var(--accent);
       }
 
       .workspace-content {
+        display: flex;
         min-width: 0;
         min-height: 0;
         flex: 1;
+        flex-direction: column;
         overflow: auto;
         overscroll-behavior: contain;
         padding: clamp(24px, 4vw, 48px);
@@ -940,8 +949,11 @@
       }
 
       .content-inner {
-        width: min(880px, 100%);
-        margin: 0 auto;
+        display: flex;
+        width: 100%;
+        min-height: 100%;
+        flex: 1;
+        flex-direction: column;
       }
 
       .workspace-heading {
@@ -963,22 +975,6 @@
         font-size: clamp(19px, 2vw, 23px);
         font-weight: 630;
         letter-spacing: -0.8px;
-      }
-
-      .workspace-actions .secondary-button {
-        min-height: 32px;
-        border: 1px solid #303743;
-        border-radius: 7px;
-        background: #151922;
-        padding: 0 11px;
-        color: #bac3cf;
-        font-size: 10px;
-        cursor: pointer;
-      }
-
-      .workspace-actions .secondary-button:hover {
-        border-color: #46513f;
-        color: var(--accent);
       }
 
       .request-card,
@@ -1034,62 +1030,125 @@
         font-size: 9px;
       }
 
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+      }
+
       .request-line {
         display: flex;
-        min-height: 65px;
+        width: 100%;
+        min-height: 59px;
         align-items: center;
-        gap: 11px;
-        padding: 12px 14px;
+        gap: 10px;
+        margin-bottom: 16px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #11151d;
+        padding: 10px 12px;
       }
 
-      .method-badge {
-        display: inline-flex;
-        min-width: 52px;
-        height: 29px;
+      .method-select {
+        appearance: none;
+        width: 100px;
+        min-width: 100px;
+        height: 36px;
         flex: none;
-        align-items: center;
-        justify-content: center;
         border: 1px solid rgb(123 224 163 / 24%);
         border-radius: 6px;
-        background: rgb(123 224 163 / 8%);
+        background-color: rgb(123 224 163 / 8%);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%237be0a3' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 9px center;
+        padding: 0 28px 0 10px;
         color: var(--green);
-        font-size: 9px;
+        font-family: var(--mono);
+        font-size: 10px;
+        font-weight: 700;
+        cursor: pointer;
       }
 
-      .method-badge.is-post {
+      .method-select:focus-visible,
+      .request-url:focus-visible {
+        outline: 2px solid rgb(183 230 99 / 72%);
+        outline-offset: 2px;
+      }
+
+      .method-select:disabled,
+      .request-url:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      .method-select option {
+        background: #11151d;
+        color: #dbe1e9;
+      }
+
+      .method-select.is-post {
         border-color: rgb(245 200 121 / 24%);
-        background: rgb(245 200 121 / 8%);
+        background-color: rgb(245 200 121 / 8%);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23f5c879' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
         color: var(--amber);
       }
 
-      .method-badge.is-put,
-      .method-badge.is-patch {
+      .method-select.is-put,
+      .method-select.is-patch {
         border-color: rgb(142 184 255 / 24%);
-        background: rgb(142 184 255 / 8%);
+        background-color: rgb(142 184 255 / 8%);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%238eb8ff' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
         color: var(--blue);
       }
 
-      .method-badge.is-delete {
+      .method-select.is-delete {
         border-color: rgb(255 141 147 / 24%);
-        background: rgb(255 141 147 / 8%);
+        background-color: rgb(255 141 147 / 8%);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23ff8d93' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
         color: var(--red);
       }
 
+      .method-select.is-head,
+      .method-select.is-options {
+        border-color: rgb(175 184 197 / 24%);
+        background-color: rgb(175 184 197 / 8%);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23afb8c5' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E");
+        color: #afb8c5;
+      }
+
       .request-url {
+        width: 100%;
         min-width: 0;
         flex: 1;
-        overflow: hidden;
+        height: 36px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        padding: 0 10px;
         color: #dbe1e9;
         font-family: var(--mono);
         font-size: 11px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+      }
+
+      .request-url:hover:not(:disabled) {
+        border-color: #303743;
+        background: #0e1117;
+      }
+
+      .request-url:focus {
+        border-color: #46513f;
+        background: #0e1117;
+        outline: none;
       }
 
       .send-button {
         display: inline-flex;
         min-width: 76px;
-        height: 31px;
+        height: 36px;
         flex: none;
         align-items: center;
         justify-content: center;
@@ -1109,6 +1168,12 @@
       .send-button:hover {
         transform: translateY(-1px);
         filter: brightness(1.08);
+      }
+
+      .send-button:disabled {
+        cursor: not-allowed;
+        filter: grayscale(0.5);
+        opacity: 0.55;
       }
 
       .send-button .icon {
@@ -1187,7 +1252,11 @@
       }
 
       .response-card {
+        display: flex;
+        min-height: 180px;
         margin-top: 18px;
+        flex: 1;
+        flex-direction: column;
       }
 
       .response-toolbar {
@@ -1242,7 +1311,10 @@
       }
 
       .response-body {
+        min-height: 0;
+        flex: 1;
         overflow-x: auto;
+        overflow-y: auto;
         padding: 15px 17px 17px;
         color: #b8c2ce;
         font-family: var(--mono);
@@ -1331,26 +1403,16 @@
           min-height: 560px;
         }
 
-        .workspace-bar {
-          min-height: 49px;
-          padding: 0 12px;
-        }
-
         .main-layout {
           position: relative;
         }
 
         .sidebar {
-          width: min(42vw, 250px);
-          min-width: 175px;
+          min-width: 160px;
         }
 
         .workspace-content {
           padding: 23px 16px;
-        }
-
-        .workspace-actions .secondary-button {
-          display: none;
         }
 
         .workspace-heading {
@@ -1399,13 +1461,8 @@
           display: none;
         }
 
-        .workspace-bar {
-          min-height: 46px;
-        }
-
         .sidebar {
-          width: 42vw;
-          min-width: 145px;
+          min-width: 132px;
         }
 
         .sidebar-project {
@@ -1446,9 +1503,23 @@
           display: none;
         }
 
-        .method-badge {
-          min-width: 43px;
+        .method-select {
+          width: 68px;
+          min-width: 68px;
           font-size: 8px;
+          background-position: right 5px center;
+          padding-right: 20px;
+          padding-left: 7px;
+        }
+
+        .request-line {
+          gap: 6px;
+          padding: 8px;
+        }
+
+        .send-button {
+          min-width: 52px;
+          gap: 5px;
         }
 
         .response-toolbar-left {
@@ -1615,25 +1686,8 @@
       </main>
 
       <main id="workspace-view" class="view" aria-label="HTTP workspace">
-        <div class="workspace-bar">
-          <nav class="crumbs" aria-label="Breadcrumb">
-            <button id="back-to-folders" class="back-button" type="button" aria-label="Back to selected folders">
-              <svg class="icon icon-arrow-left" viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-arrow-left" /></svg>
-            </button>
-            <span>Folders</span>
-            <span class="crumb-separator" aria-hidden="true">/</span>
-            <span id="workspace-crumb" class="crumb-current">api-platform</span>
-          </nav>
-          <div class="workspace-actions">
-            <button id="change-folder" class="secondary-button" type="button">Change folder</button>
-            <button id="workspace-settings" class="icon-button" type="button" aria-label="Workspace settings">
-              <svg class="icon icon-more" viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-more" /></svg>
-            </button>
-          </div>
-        </div>
-
         <div class="main-layout">
-          <aside class="sidebar" aria-label="HTTP request files">
+          <aside id="request-sidebar" class="sidebar" aria-label="HTTP request files">
             <div class="sidebar-project">
               <div class="sidebar-project-kicker">Current folder</div>
               <h2 id="sidebar-project-name" class="sidebar-project-name">api-platform</h2>
@@ -1656,18 +1710,28 @@
             <div id="request-files" class="request-files"></div>
 
             <div class="sidebar-footer">
-              <div class="environment-row">
-                <span class="environment-dot" aria-hidden="true"></span>
-                <div class="environment-copy">
-                  <span class="environment-label">Local environment</span>
-                  <span class="environment-caption">Base URL configured</span>
-                </div>
-                <button id="environment-button" class="environment-switch" type="button">Edit</button>
-              </div>
+              <button id="back-to-folders" class="sidebar-back-button" type="button" aria-label="Back to saved folders">
+                <svg class="icon icon-arrow-left" viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-arrow-left" /></svg>
+                <span>Back to folders</span>
+              </button>
             </div>
           </aside>
 
-          <section class="workspace-content" aria-label="Request details">
+          <div
+            id="sidebar-resizer"
+            class="sidebar-resizer"
+            role="separator"
+            aria-label="Resize request sidebar"
+            aria-orientation="vertical"
+            aria-controls="request-sidebar request-content"
+            aria-valuemin="210"
+            aria-valuemax="520"
+            aria-valuenow="286"
+            aria-valuetext="286 pixels"
+            tabindex="0"
+          ></div>
+
+          <section id="request-content" class="workspace-content" aria-label="Request details">
             <div class="content-inner">
               <div class="workspace-heading">
                 <div>
@@ -1684,6 +1748,32 @@
                 </div>
               </div>
 
+              <div class="request-line" role="group" aria-label="HTTP request controls">
+                <label class="sr-only" for="request-method">HTTP method</label>
+                <select id="request-method" class="method-select is-get">
+                  <option value="GET">GET</option>
+                  <option value="POST">POST</option>
+                  <option value="PUT">PUT</option>
+                  <option value="PATCH">PATCH</option>
+                  <option value="DELETE">DELETE</option>
+                  <option value="HEAD">HEAD</option>
+                  <option value="OPTIONS">OPTIONS</option>
+                </select>
+                <label class="sr-only" for="request-url">Request URL</label>
+                <input
+                  id="request-url"
+                  class="request-url"
+                  type="url"
+                  value="https://api.example.com/v1/users"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button id="send-request" class="send-button" type="button">
+                  <svg class="icon icon-arrow-right" viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-arrow-right" /></svg>
+                  Run
+                </button>
+              </div>
+
               <section class="request-card" aria-label="HTTP request">
                 <div class="request-toolbar">
                   <div class="request-tabs" role="tablist" aria-label="Request sections">
@@ -1692,14 +1782,6 @@
                     <button class="request-tab" type="button" role="tab" aria-selected="false">Body</button>
                   </div>
                   <span class="toolbar-hint">Saved in .http file</span>
-                </div>
-                <div class="request-line">
-                  <span id="request-method" class="method-badge">GET</span>
-                  <code id="request-url" class="request-url">https://api.example.com/v1/users</code>
-                  <button id="send-request" class="send-button" type="button">
-                    <svg class="icon icon-arrow-right" viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-arrow-right" /></svg>
-                    Send
-                  </button>
                 </div>
                 <div class="request-code">
                   <div id="line-numbers" class="line-numbers" aria-hidden="true"></div>
@@ -1834,6 +1916,8 @@
 
       const projectsView = document.querySelector("#projects-view");
       const workspaceView = document.querySelector("#workspace-view");
+      const mainLayout = document.querySelector(".main-layout");
+      const sidebarResizer = document.querySelector("#sidebar-resizer");
       const projectList = document.querySelector("#project-list");
       const listViewButton = document.querySelector("#list-view-button");
       const gridViewButton = document.querySelector("#grid-view-button");
@@ -1843,6 +1927,11 @@
       let projects = [...sampleProjects];
       let activeProject = projects[0];
       let activeEndpoint = null;
+      let requestDraft = null;
+      let sidebarWidth = 286;
+      let isResizingSidebar = false;
+      let sidebarResizeStartX = 0;
+      let sidebarResizeStartWidth = 286;
       let toastTimer;
 
       function escapeHtml(value) {
@@ -1859,6 +1948,17 @@
         return `method-${method.toLowerCase()}`;
       }
 
+      function endpointUrl(endpoint) {
+        const path = endpoint.path;
+        return /^https?:\/\//i.test(path)
+          ? path
+          : `https://api.example.com${path.startsWith("/") ? "" : "/"}${path}`;
+      }
+
+      function draftForEndpoint(endpoint) {
+        return endpoint ? { method: endpoint.method, url: endpointUrl(endpoint) } : null;
+      }
+
       function allEndpoints(project) {
         return project.files.flatMap((file) =>
           file.endpoints.map((endpoint) => ({ ...endpoint, file: file.name })),
@@ -1870,6 +1970,94 @@
         toast.classList.add("is-visible");
         window.clearTimeout(toastTimer);
         toastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 2400);
+      }
+
+      function sidebarWidthBounds() {
+        const isCompact = window.matchMedia("(max-width: 520px)").matches;
+        const isNarrow = window.matchMedia("(max-width: 760px)").matches;
+        const min = isCompact ? 132 : isNarrow ? 160 : 210;
+        const minContent = isCompact ? 174 : 320;
+        const layoutWidth = mainLayout.getBoundingClientRect().width;
+        const resizerWidth = sidebarResizer.getBoundingClientRect().width || 7;
+        const max = Math.max(min, Math.min(520, layoutWidth - minContent - resizerWidth));
+        return { min, max };
+      }
+
+      function setSidebarWidth(width, persist = true) {
+        const { min, max } = sidebarWidthBounds();
+        sidebarWidth = Math.round(Math.max(min, Math.min(max, width)));
+        mainLayout.style.setProperty("--sidebar-width", `${sidebarWidth}px`);
+        sidebarResizer.setAttribute("aria-valuemin", String(min));
+        sidebarResizer.setAttribute("aria-valuemax", String(max));
+        sidebarResizer.setAttribute("aria-valuenow", String(sidebarWidth));
+        sidebarResizer.setAttribute("aria-valuetext", `${sidebarWidth} pixels`);
+
+        if (persist) {
+          try {
+            localStorage.setItem("http-desk-sidebar-width", String(sidebarWidth));
+          } catch {
+            // The preview still works when browser storage is unavailable.
+          }
+        }
+      }
+
+      function resizeSidebarFromPointer(event) {
+        setSidebarWidth(sidebarResizeStartWidth + event.clientX - sidebarResizeStartX);
+      }
+
+      function stopSidebarResize() {
+        if (!isResizingSidebar) return;
+        isResizingSidebar = false;
+        sidebarResizer.classList.remove("is-active");
+        document.body.classList.remove("is-resizing");
+      }
+
+      sidebarResizer.addEventListener("pointerdown", (event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        isResizingSidebar = true;
+        sidebarResizeStartX = event.clientX;
+        sidebarResizeStartWidth = sidebarWidth;
+        sidebarResizer.classList.add("is-active");
+        document.body.classList.add("is-resizing");
+        sidebarResizer.setPointerCapture(event.pointerId);
+      });
+
+      sidebarResizer.addEventListener("pointermove", (event) => {
+        if (isResizingSidebar) resizeSidebarFromPointer(event);
+      });
+      sidebarResizer.addEventListener("pointerup", stopSidebarResize);
+      sidebarResizer.addEventListener("pointercancel", stopSidebarResize);
+      sidebarResizer.addEventListener("lostpointercapture", stopSidebarResize);
+
+      sidebarResizer.addEventListener("keydown", (event) => {
+        const { min, max } = sidebarWidthBounds();
+        const step = event.shiftKey ? 40 : 16;
+        let nextWidth;
+
+        if (event.key === "ArrowLeft") nextWidth = sidebarWidth - step;
+        else if (event.key === "ArrowRight") nextWidth = sidebarWidth + step;
+        else if (event.key === "Home") nextWidth = min;
+        else if (event.key === "End") nextWidth = max;
+        else return;
+
+        event.preventDefault();
+        setSidebarWidth(nextWidth);
+      });
+
+      window.addEventListener("resize", () => {
+        if (workspaceView.classList.contains("is-active")) {
+          setSidebarWidth(sidebarWidth, false);
+        }
+      });
+
+      function restoreSidebarWidth() {
+        try {
+          const savedWidth = Number(localStorage.getItem("http-desk-sidebar-width"));
+          setSidebarWidth(Number.isFinite(savedWidth) && savedWidth > 0 ? savedWidth : 286, false);
+        } catch {
+          setSidebarWidth(286, false);
+        }
       }
 
       function setProjectView(view) {
@@ -1917,11 +2105,12 @@
       function openProject(project) {
         activeProject = project;
         activeEndpoint = allEndpoints(project)[0] || null;
-        document.querySelector("#workspace-crumb").textContent = project.name;
+        requestDraft = draftForEndpoint(activeEndpoint);
         document.querySelector("#sidebar-project-name").textContent = project.name;
         document.querySelector("#sidebar-project-path span").textContent = project.path;
         projectsView.classList.remove("is-active");
         workspaceView.classList.add("is-active");
+        setSidebarWidth(sidebarWidth, false);
         searchInput.value = "";
         renderFiles();
         renderEndpoint();
@@ -1987,6 +2176,7 @@
             `;
             button.addEventListener("click", () => {
               activeEndpoint = { ...endpoint, file: file.name };
+              requestDraft = draftForEndpoint(activeEndpoint);
               renderFiles();
               renderEndpoint();
             });
@@ -1997,9 +2187,9 @@
         });
       }
 
-      function highlightRequest(endpoint) {
-        const method = escapeHtml(endpoint.method);
-        const path = escapeHtml(endpoint.path);
+      function highlightRequest(endpoint, draft) {
+        const method = escapeHtml(draft.method);
+        const url = escapeHtml(draft.url);
         const hasBody = Boolean(endpoint.body);
         const headers = hasBody
           ? [
@@ -2017,7 +2207,7 @@
             ];
         const lines = [
           `<span class="code-comment">### ${escapeHtml(endpoint.label)}</span>`,
-          `${method} https://api.example.com${path}`,
+          `${method} ${url}`,
           ...headers,
         ];
         document.querySelector("#line-numbers").innerHTML = lines
@@ -2032,8 +2222,13 @@
         if (!activeEndpoint) {
           document.querySelector("#endpoint-context").textContent = "No request selected";
           document.querySelector("#endpoint-title").textContent = "No .http requests found";
-          document.querySelector("#request-method").textContent = "—";
-          document.querySelector("#request-url").textContent = "Select a folder with .http files to get started.";
+          document.querySelector("#request-method").value = "GET";
+          document.querySelector("#request-method").className = "method-select is-get";
+          document.querySelector("#request-method").disabled = true;
+          document.querySelector("#request-url").value = "";
+          document.querySelector("#request-url").placeholder = "Select a request from the sidebar.";
+          document.querySelector("#request-url").disabled = true;
+          document.querySelector("#send-request").disabled = true;
           document.querySelector("#request-code-lines").textContent = "";
           document.querySelector("#line-numbers").textContent = "";
           document.querySelector("#response-body").textContent = "";
@@ -2043,11 +2238,16 @@
         }
 
         const endpoint = activeEndpoint;
-        const methodBadge = document.querySelector("#request-method");
-        methodBadge.textContent = endpoint.method;
-        methodBadge.className = `method-badge is-${endpoint.method.toLowerCase()}`;
-        document.querySelector("#request-url").textContent =
-          `https://api.example.com${endpoint.path}`;
+        requestDraft ||= draftForEndpoint(endpoint);
+        const methodSelect = document.querySelector("#request-method");
+        const urlInput = document.querySelector("#request-url");
+        methodSelect.disabled = false;
+        methodSelect.value = requestDraft.method;
+        methodSelect.className = `method-select is-${requestDraft.method.toLowerCase()}`;
+        urlInput.disabled = false;
+        urlInput.placeholder = "Enter request URL";
+        urlInput.value = requestDraft.url;
+        document.querySelector("#send-request").disabled = false;
         document.querySelector("#endpoint-title").textContent = endpoint.label;
         document.querySelector("#endpoint-context").innerHTML =
           `${escapeHtml(endpoint.file)} <span aria-hidden="true">/</span> line ${endpoint.line || 1}`;
@@ -2055,7 +2255,7 @@
         document.querySelector("#response-status").textContent =
           endpoint.method === "POST" ? "201 Created" : "200 OK";
         document.querySelector("#header-count").textContent = endpoint.body ? " 3" : " 2";
-        highlightRequest(endpoint);
+        highlightRequest(endpoint, requestDraft);
         document.querySelector("#response-body").innerHTML = sampleResponse
           .map((line) => `<div class="json-line">${line
             .replace(/&/g, "&amp;")
@@ -2101,10 +2301,6 @@
         document.querySelector("#folder-picker").click();
       });
 
-      document.querySelector("#change-folder").addEventListener("click", () => {
-        document.querySelector("#folder-picker").click();
-      });
-
       document.querySelector("#folder-picker").addEventListener("change", async (event) => {
         const selectedFiles = [...event.target.files];
         if (selectedFiles.length === 0) return;
@@ -2140,11 +2336,31 @@
       gridViewButton.addEventListener("click", () => setProjectView("grid"));
 
       document.querySelector("#send-request").addEventListener("click", () => {
-        showToast("Request execution is a future feature.");
+        showToast("Request execution is not connected yet.");
+      });
+
+      document.querySelector("#request-method").addEventListener("change", (event) => {
+        if (!activeEndpoint || !requestDraft) return;
+        requestDraft.method = event.target.value;
+        event.target.className = `method-select is-${requestDraft.method.toLowerCase()}`;
+        highlightRequest(activeEndpoint, requestDraft);
+      });
+
+      document.querySelector("#request-url").addEventListener("input", (event) => {
+        if (!activeEndpoint || !requestDraft) return;
+        requestDraft.url = event.target.value;
+        highlightRequest(activeEndpoint, requestDraft);
+      });
+
+      document.querySelector("#request-url").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          document.querySelector("#send-request").click();
+        }
       });
 
       document.querySelector("#copy-request").addEventListener("click", async () => {
-        const value = document.querySelector("#request-url").textContent;
+        const value = document.querySelector("#request-url").value;
         try {
           await navigator.clipboard.writeText(value);
           showToast("Request URL copied.");
@@ -2155,14 +2371,6 @@
 
       document.querySelector("#copy-response").addEventListener("click", () => {
         showToast("Example response copied.");
-      });
-
-      document.querySelector("#environment-button").addEventListener("click", () => {
-        showToast("Environment settings are part of the next design iteration.");
-      });
-
-      document.querySelector("#workspace-settings").addEventListener("click", () => {
-        showToast("Workspace actions are part of the next design iteration.");
       });
 
       document.querySelector("#more-request-actions").addEventListener("click", () => {
@@ -2199,6 +2407,7 @@
       setProjectView("list");
       renderProjects();
       openProject(activeProject);
+      restoreSidebarWidth();
     </script>
   </body>
 </html>

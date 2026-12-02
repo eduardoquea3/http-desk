@@ -7,9 +7,10 @@ use std::{
 
 use directories::ProjectDirs;
 use gpui::{
-    App, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
-    PathPromptOptions, Render, SharedString, StatefulInteractiveElement as _, Window, WindowBounds,
-    WindowOptions, div, prelude::*, px, rgb, size, svg,
+    AnimationExt as _, App, Bounds, Context, DragMoveEvent, FocusHandle, InteractiveElement as _,
+    IntoElement, KeyDownEvent, MouseButton, PathPromptOptions, Render, SharedString,
+    SpringAnimation, SpringConfig, StatefulInteractiveElement as _, Transformation, Window,
+    WindowBounds, WindowOptions, div, prelude::*, px, radians, rgb, size, svg,
 };
 use serde::{Deserialize, Serialize};
 
@@ -37,6 +38,8 @@ struct HttpRequest {
 #[derive(Deserialize, Serialize)]
 struct FolderConfig {
     folders: Vec<PathBuf>,
+    #[serde(default)]
+    sidebar_width: Option<f32>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -225,6 +228,68 @@ fn app_titlebar() -> impl IntoElement {
 }
 
 const WIDE_GRID_MIN_WIDTH: f32 = 1200.0;
+const DEFAULT_SIDEBAR_WIDTH: f32 = 286.0;
+const MIN_SIDEBAR_WIDTH: f32 = 200.0;
+const MIN_WORKSPACE_WIDTH: f32 = 320.0;
+const MAX_SIDEBAR_WIDTH: f32 = 520.0;
+
+#[derive(Clone, Copy)]
+struct SidebarResizeDrag {
+    start_mouse_x: gpui::Pixels,
+    start_width: f32,
+}
+
+struct SidebarResizePreview;
+
+impl Render for SidebarResizePreview {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div().size(px(1.))
+    }
+}
+
+fn clamp_sidebar_width(width: f32, viewport_width: f32) -> f32 {
+    let maximum = (viewport_width - MIN_WORKSPACE_WIDTH)
+        .min(MAX_SIDEBAR_WIDTH)
+        .max(MIN_SIDEBAR_WIDTH);
+    width.clamp(MIN_SIDEBAR_WIDTH, maximum)
+}
+
+fn previous_char_boundary(text: &str, offset: usize) -> usize {
+    text[..offset]
+        .char_indices()
+        .next_back()
+        .map(|(index, _)| index)
+        .unwrap_or(0)
+}
+
+fn next_char_boundary(text: &str, offset: usize) -> usize {
+    text[offset..]
+        .char_indices()
+        .nth(1)
+        .map(|(index, _)| offset + index)
+        .unwrap_or(text.len())
+}
+
+fn visible_text_range(text: &str, cursor: usize, max_chars: usize) -> (usize, usize) {
+    let char_count = text.chars().count();
+    let visible_chars = max_chars.max(1).min(char_count);
+    let cursor_char = text[..cursor].chars().count();
+    let start_char = cursor_char
+        .saturating_sub(visible_chars / 2)
+        .min(char_count - visible_chars);
+    let end_char = start_char + visible_chars;
+    let start = text
+        .char_indices()
+        .nth(start_char)
+        .map(|(index, _)| index)
+        .unwrap_or(text.len());
+    let end = text
+        .char_indices()
+        .nth(end_char)
+        .map(|(index, _)| index)
+        .unwrap_or(text.len());
+    (start, end)
+}
 
 fn folder_grid_columns(viewport_width: f32) -> usize {
     if viewport_width >= WIDE_GRID_MIN_WIDTH {
@@ -239,11 +304,18 @@ struct HttpDesk {
     active_folder: Option<ProjectFolder>,
     folder_view: FolderView,
     folder_config_path: Option<PathBuf>,
+    sidebar_width: f32,
     file_filter: String,
     expanded_files: HashSet<String>,
     active_request: Option<HttpRequest>,
+    request_method: String,
+    request_url: String,
+    request_url_cursor: usize,
+    request_url_selected_all: bool,
+    method_menu_open: bool,
     request_section: RequestSection,
     search_focus: FocusHandle,
+    request_url_focus: FocusHandle,
     workspace_notice: Option<String>,
     status: SharedString,
 }
@@ -432,13 +504,36 @@ fn load_saved_folders(path: &Path) -> io::Result<(Vec<ProjectFolder>, usize)> {
     Ok((folders, unavailable))
 }
 
+fn load_saved_sidebar_width(path: &Path) -> io::Result<Option<f32>> {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let config: FolderConfig =
+        serde_json::from_reader(BufReader::new(file)).map_err(io::Error::other)?;
+    Ok(config.sidebar_width.filter(|width| {
+        width.is_finite() && *width >= MIN_SIDEBAR_WIDTH && *width <= MAX_SIDEBAR_WIDTH
+    }))
+}
+
+#[cfg(test)]
 fn save_folder_paths(path: &Path, folders: &[ProjectFolder]) -> io::Result<()> {
+    save_folder_config(path, folders, None)
+}
+
+fn save_folder_config(
+    path: &Path,
+    folders: &[ProjectFolder],
+    sidebar_width: Option<f32>,
+) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
 
     let config = FolderConfig {
         folders: folders.iter().map(|folder| folder.path.clone()).collect(),
+        sidebar_width,
     };
     let file = File::create(path)?;
     serde_json::to_writer_pretty(file, &config).map_err(io::Error::other)
@@ -863,7 +958,159 @@ impl HttpDesk {
             .as_deref()
             .ok_or_else(|| io::Error::other("could not determine the user config directory"))?;
 
-        save_folder_paths(config_path, &self.folders)
+        save_folder_config(config_path, &self.folders, Some(self.sidebar_width))
+    }
+
+    fn persist_sidebar_width(&mut self) {
+        if let Some(config_path) = self.folder_config_path.as_deref()
+            && let Err(error) =
+                save_folder_config(config_path, &self.folders, Some(self.sidebar_width))
+        {
+            self.workspace_notice = Some(format!("Could not save sidebar width: {error}"));
+        }
+    }
+
+    fn select_request(&mut self, request: Option<HttpRequest>) {
+        self.active_request = request;
+        self.request_method = self
+            .active_request
+            .as_ref()
+            .map(|request| request.method.clone())
+            .unwrap_or_default();
+        self.request_url = self
+            .active_request
+            .as_ref()
+            .map(|request| request.url.clone())
+            .unwrap_or_default();
+        self.request_url_cursor = self.request_url.len();
+        self.request_url_selected_all = false;
+        self.method_menu_open = false;
+    }
+
+    fn insert_request_url_text(&mut self, text: &str) {
+        if self.request_url_selected_all {
+            self.request_url.clear();
+            self.request_url_cursor = 0;
+            self.request_url_selected_all = false;
+        }
+
+        let text = text.replace('\n', " ").replace('\r', " ");
+        self.request_url.insert_str(self.request_url_cursor, &text);
+        self.request_url_cursor += text.len();
+    }
+
+    fn handle_request_url_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.active_request.is_none() {
+            return;
+        }
+
+        let key = event.keystroke.key.to_ascii_lowercase();
+        let modifiers = event.keystroke.modifiers;
+        let modified = modifiers.control || modifiers.platform;
+        let mut changed = false;
+        let mut show_execution_notice = false;
+
+        if modified && key == "a" {
+            self.request_url_selected_all = !self.request_url.is_empty();
+            self.request_url_cursor = self.request_url.len();
+            changed = true;
+        } else if modified && key == "v" {
+            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                self.insert_request_url_text(&text);
+                changed = true;
+            }
+        } else {
+            match key.as_str() {
+                "backspace" if self.request_url_selected_all => {
+                    self.request_url.clear();
+                    self.request_url_cursor = 0;
+                    self.request_url_selected_all = false;
+                    changed = true;
+                }
+                "backspace" if self.request_url_cursor > 0 => {
+                    let previous =
+                        previous_char_boundary(&self.request_url, self.request_url_cursor);
+                    self.request_url
+                        .replace_range(previous..self.request_url_cursor, "");
+                    self.request_url_cursor = previous;
+                    changed = true;
+                }
+                "delete" if self.request_url_selected_all => {
+                    self.request_url.clear();
+                    self.request_url_cursor = 0;
+                    self.request_url_selected_all = false;
+                    changed = true;
+                }
+                "delete" if self.request_url_cursor < self.request_url.len() => {
+                    let next = next_char_boundary(&self.request_url, self.request_url_cursor);
+                    self.request_url
+                        .replace_range(self.request_url_cursor..next, "");
+                    changed = true;
+                }
+                "left" => {
+                    if self.request_url_selected_all {
+                        self.request_url_cursor = 0;
+                        self.request_url_selected_all = false;
+                    } else {
+                        self.request_url_cursor =
+                            previous_char_boundary(&self.request_url, self.request_url_cursor);
+                    }
+                    changed = true;
+                }
+                "right" => {
+                    if self.request_url_selected_all {
+                        self.request_url_cursor = self.request_url.len();
+                        self.request_url_selected_all = false;
+                    } else {
+                        self.request_url_cursor =
+                            next_char_boundary(&self.request_url, self.request_url_cursor);
+                    }
+                    changed = true;
+                }
+                "home" => {
+                    self.request_url_cursor = 0;
+                    self.request_url_selected_all = false;
+                    changed = true;
+                }
+                "end" => {
+                    self.request_url_cursor = self.request_url.len();
+                    self.request_url_selected_all = false;
+                    changed = true;
+                }
+                "enter" => {
+                    show_execution_notice = true;
+                    changed = true;
+                }
+                "escape" if self.request_url_selected_all => {
+                    self.request_url_selected_all = false;
+                    changed = true;
+                }
+                _ if !modifiers.alt && !modified => {
+                    if let Some(text) = event.keystroke.key_char.as_deref() {
+                        if !text.is_empty() {
+                            self.insert_request_url_text(text);
+                            changed = true;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if changed {
+            window.prevent_default();
+            self.workspace_notice = if show_execution_notice {
+                Some("Request execution is not connected yet.".to_string())
+            } else {
+                None
+            };
+            cx.notify();
+        }
     }
 
     fn render_folder_card(
@@ -882,7 +1129,7 @@ impl HttpDesk {
             if let Some(index) = this.folders.iter().position(|folder| folder.path == path) {
                 let folder = this.folders.remove(index);
                 this.folders.insert(0, folder.clone());
-                this.active_request = folder.requests.first().cloned();
+                this.select_request(folder.requests.first().cloned());
                 this.expanded_files.clear();
                 if let Some(request) = &this.active_request {
                     this.expanded_files.insert(request.file.clone());
@@ -1030,7 +1277,10 @@ impl HttpDesk {
     ) -> impl IntoElement {
         let folder_name = folder_name(&folder.path);
         let folder_path = display_path(&folder.path);
+        let sidebar_width =
+            clamp_sidebar_width(self.sidebar_width, window.viewport_size().width.as_f32());
         let search_focused = self.search_focus.is_focused(window);
+        let request_url_focused = self.request_url_focus.is_focused(window);
         let filter = self.file_filter.trim().to_lowercase();
         let filtered_files = folder
             .http_files
@@ -1051,7 +1301,7 @@ impl HttpDesk {
             .map(|(file_index, (file, requests, _))| {
                 let expanded = !filter.is_empty() || self.expanded_files.contains(file);
                 let file_to_toggle = file.clone();
-                let mut group = div().w_full().flex().flex_col().gap_1().child(
+                let mut group = div().w_full().flex().flex_col().gap_0().child(
                     div()
                         .id(format!("file-group-{file_index}"))
                         .w_full()
@@ -1071,7 +1321,39 @@ impl HttpDesk {
                             }
                             cx.notify();
                         }))
-                        .child(if expanded { "⌄" } else { "›" })
+                        .child(
+                            div()
+                                .w(px(16.))
+                                .h(px(16.))
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    svg()
+                                        .data(include_bytes!("../assets/icons/chevron-right.svg"))
+                                        .size(px(12.))
+                                        .text_color(rgb(0x778391))
+                                        .with_spring(
+                                            format!("file-chevron-{file}"),
+                                            SpringAnimation::new(SpringConfig::new(
+                                                420.0, 42.0, 1.0,
+                                            ))
+                                            .to(
+                                                if expanded {
+                                                    std::f32::consts::FRAC_PI_2
+                                                } else {
+                                                    0.0
+                                                },
+                                            ),
+                                            |icon, angle| {
+                                                icon.with_transformation(Transformation::rotate(
+                                                    radians(angle),
+                                                ))
+                                            },
+                                        ),
+                                ),
+                        )
                         .child(
                             div()
                                 .size(px(18.))
@@ -1095,8 +1377,10 @@ impl HttpDesk {
                         ),
                 );
 
-                if expanded {
-                    for (request_index, request) in requests.iter().enumerate() {
+                let request_rows = requests
+                    .iter()
+                    .enumerate()
+                    .map(|(request_index, request)| {
                         let request_to_select = request.clone();
                         let active = self.active_request.as_ref().is_some_and(|selected| {
                             selected.file == request.file && selected.line == request.line
@@ -1107,50 +1391,72 @@ impl HttpDesk {
                             "DELETE" => 0xff8d93,
                             _ => 0x7be0a3,
                         };
-                        group = group.child(
-                            div()
-                                .id(format!("request-{file_index}-{request_index}"))
-                                .w_full()
-                                .min_h(px(34.))
-                                .ml(px(15.))
-                                .pl_3()
-                                .pr_2()
-                                .rounded_sm()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .bg(if active { rgb(0x202a24) } else { rgb(0x10131a) })
-                                .cursor_pointer()
-                                .hover(|style| style.bg(rgb(0x191e27)))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.active_request = Some(request_to_select.clone());
-                                    this.request_section = RequestSection::Request;
-                                    this.workspace_notice = None;
-                                    cx.notify();
-                                }))
-                                .child(
-                                    div()
-                                        .w(px(34.))
-                                        .text_size(px(8.))
-                                        .font_weight(gpui::FontWeight::BOLD)
-                                        .text_color(rgb(method_color))
-                                        .child(request.method.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .overflow_hidden()
-                                        .text_size(px(9.))
-                                        .text_color(if active {
-                                            rgb(0xe2eadb)
-                                        } else {
-                                            rgb(0xaeb7c4)
-                                        })
-                                        .child(request.label.clone()),
-                                ),
-                        );
-                    }
-                }
+                        div()
+                            .id(format!("request-{file_index}-{request_index}"))
+                            .w_full()
+                            .min_h(px(34.))
+                            .ml(px(15.))
+                            .pl_3()
+                            .pr_2()
+                            .rounded_sm()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .bg(if active { rgb(0x202a24) } else { rgb(0x10131a) })
+                            .cursor_pointer()
+                            .hover(|style| style.bg(rgb(0x191e27)))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.select_request(Some(request_to_select.clone()));
+                                this.request_section = RequestSection::Request;
+                                this.workspace_notice = None;
+                                cx.notify();
+                            }))
+                            .child(
+                                div()
+                                    .w(px(34.))
+                                    .text_size(px(8.))
+                                    .font_weight(gpui::FontWeight::BOLD)
+                                    .text_color(rgb(method_color))
+                                    .child(request.method.clone()),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .overflow_hidden()
+                                    .text_size(px(9.))
+                                    .text_color(if active { rgb(0xe2eadb) } else { rgb(0xaeb7c4) })
+                                    .child(request.label.clone()),
+                            )
+                    })
+                    .collect::<Vec<_>>();
+                let content_height = requests.len() as f32 * 38.0;
+                let target_height = if expanded { content_height } else { 0.0 };
+                let file_id = file.clone();
+                group = group.child(
+                    div()
+                        .id(format!("file-requests-{file_id}"))
+                        .w_full()
+                        .pt_1()
+                        .overflow_hidden()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .children(request_rows)
+                        .with_spring(
+                            format!("file-requests-animation-{file_id}"),
+                            SpringAnimation::new(SpringConfig::new(420.0, 42.0, 1.0))
+                                .to(target_height),
+                            move |element, height| {
+                                let height = height.max(0.0);
+                                let opacity = if content_height > 0.0 {
+                                    (height / content_height).clamp(0.0, 1.0)
+                                } else {
+                                    0.0
+                                };
+                                element.h(px(height)).opacity(opacity)
+                            },
+                        ),
+                );
 
                 group
             })
@@ -1169,12 +1475,16 @@ impl HttpDesk {
         let request_context = active_request
             .map(|request| format!("{}  /  line {}", request.file, request.line))
             .unwrap_or_else(|| folder_name.clone());
-        let request_method = active_request
-            .map(|request| request.method.clone())
-            .unwrap_or_else(|| "—".to_string());
-        let request_url = active_request
-            .map(|request| request.url.clone())
-            .unwrap_or_else(|| "Select a request from the sidebar.".to_string());
+        let request_method = if active_request.is_some() {
+            self.request_method.clone()
+        } else {
+            "—".to_string()
+        };
+        let request_url = if active_request.is_some() {
+            self.request_url.clone()
+        } else {
+            "Select a request from the sidebar.".to_string()
+        };
         let method_color = match request_method.as_str() {
             "POST" => 0xe9bd77,
             "PUT" | "PATCH" => 0x91bcf2,
@@ -1189,6 +1499,253 @@ impl HttpDesk {
             "GET" | "HEAD" | "OPTIONS" => 0x17231e,
             _ => 0x1a1d24,
         };
+        let method_options = [
+            ("GET", 0x7be0a3, 0x17231e),
+            ("POST", 0xe9bd77, 0x2d2618),
+            ("PUT", 0x91bcf2, 0x192334),
+            ("PATCH", 0x91bcf2, 0x192334),
+            ("DELETE", 0xff8d93, 0x2b1b1d),
+            ("HEAD", 0x8c95a5, 0x1a1d24),
+            ("OPTIONS", 0x8c95a5, 0x1a1d24),
+        ]
+        .into_iter()
+        .map(|(method, color, background)| {
+            let method_value = method.to_string();
+            let selected = request_method == method;
+            div()
+                .id(format!("request-method-option-{method}"))
+                .role(gpui::Role::Button)
+                .aria_label(format!("Use {method} method"))
+                .focusable()
+                .px_3()
+                .py_2()
+                .rounded_sm()
+                .bg(if selected {
+                    rgb(background)
+                } else {
+                    rgb(0x151922)
+                })
+                .text_size(px(9.))
+                .font_family("monospace")
+                .font_weight(gpui::FontWeight::BOLD)
+                .text_color(rgb(color))
+                .cursor_pointer()
+                .hover(|style| style.bg(rgb(0x202a24)))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.request_method = method_value.clone();
+                    this.method_menu_open = false;
+                    this.workspace_notice = None;
+                    cx.notify();
+                }))
+                .child(method)
+        })
+        .collect::<Vec<_>>();
+        let max_url_chars = ((window.viewport_size().width.as_f32() - sidebar_width - 287.) / 6.6)
+            .floor()
+            .max(8.) as usize;
+        let (url_visible_start, url_visible_end) =
+            visible_text_range(&self.request_url, self.request_url_cursor, max_url_chars);
+        let url_prefix = self
+            .request_url
+            .get(url_visible_start..self.request_url_cursor)
+            .unwrap_or_default()
+            .to_string();
+        let url_suffix = self
+            .request_url
+            .get(self.request_url_cursor..url_visible_end)
+            .unwrap_or_default()
+            .to_string();
+        let url_content = div()
+            .flex()
+            .items_center()
+            .overflow_hidden()
+            .when(self.request_url.is_empty(), |content| {
+                content.text_color(rgb(0x737d8c)).child(request_url.clone())
+            })
+            .when(
+                !self.request_url.is_empty()
+                    && self.request_url_selected_all
+                    && request_url_focused,
+                |content| {
+                    content.child(
+                        div()
+                            .px_1()
+                            .rounded_xs()
+                            .bg(rgb(0x35452a))
+                            .text_color(rgb(0xeef1f6))
+                            .child(self.request_url.clone()),
+                    )
+                },
+            )
+            .when(
+                !self.request_url.is_empty()
+                    && (!self.request_url_selected_all || !request_url_focused),
+                |content| {
+                    content
+                        .when(url_visible_start > 0, |content| content.child("…"))
+                        .child(url_prefix.clone())
+                        .when(request_url_focused, |content| {
+                            content.child(div().w(px(1.)).h(px(13.)).bg(rgb(0xb6f36b)))
+                        })
+                        .child(url_suffix.clone())
+                        .when(url_visible_end < self.request_url.len(), |content| {
+                            content.child("…")
+                        })
+                },
+            );
+        let request_bar = div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .id("request-bar")
+                    .w_full()
+                    .min_h(px(58.))
+                    .px_3()
+                    .py_2()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(rgb(0x272d38))
+                    .bg(rgb(0x11151d))
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .id("request-method-select")
+                            .role(gpui::Role::Button)
+                            .aria_label("Select HTTP method")
+                            .focusable()
+                            .w(px(100.))
+                            .h(px(36.))
+                            .flex_none()
+                            .px_3()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(rgb(method_color))
+                            .bg(rgb(method_background))
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .text_size(px(10.))
+                            .font_family("monospace")
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .text_color(rgb(method_color))
+                            .cursor_pointer()
+                            .hover(|style| style.border_color(rgb(0x536d38)))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.active_request.is_some() {
+                                    this.method_menu_open = !this.method_menu_open;
+                                    this.request_url_selected_all = false;
+                                    cx.notify();
+                                }
+                            }))
+                            .child(request_method.clone())
+                            .child(
+                                div()
+                                    .text_color(rgb(0x8c95a5))
+                                    .child(if self.method_menu_open { "⌃" } else { "⌄" }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id("request-url-input")
+                            .role(gpui::Role::TextInput)
+                            .aria_label("Request URL")
+                            .aria_value(request_url.clone())
+                            .track_focus(&self.request_url_focus)
+                            .focusable()
+                            .flex_1()
+                            .min_w(px(0.))
+                            .h(px(36.))
+                            .px_3()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(if request_url_focused {
+                                rgb(0x536d38)
+                            } else {
+                                rgb(0x252b37)
+                            })
+                            .bg(rgb(0x0e1117))
+                            .flex()
+                            .items_center()
+                            .font_family("monospace")
+                            .text_size(px(11.))
+                            .cursor_text()
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                if this.active_request.is_some() {
+                                    this.method_menu_open = false;
+                                    this.request_url_selected_all = false;
+                                    this.request_url_cursor = this.request_url.len();
+                                    window.focus(&this.request_url_focus, cx);
+                                    cx.notify();
+                                }
+                            }))
+                            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                                this.handle_request_url_key(event, window, cx);
+                            }))
+                            .child(
+                                div()
+                                    .w_full()
+                                    .min_w(px(0.))
+                                    .overflow_hidden()
+                                    .text_color(if self.request_url.is_empty() {
+                                        rgb(0x737d8c)
+                                    } else {
+                                        rgb(0xdbe1e9)
+                                    })
+                                    .child(url_content),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id("send-request")
+                            .role(gpui::Role::Button)
+                            .aria_label("Run request")
+                            .focusable()
+                            .flex_none()
+                            .px_4()
+                            .h(px(36.))
+                            .rounded_md()
+                            .bg(rgb(0xb6f36b))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap_2()
+                            .text_size(px(10.))
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .text_color(rgb(0x17200f))
+                            .cursor_pointer()
+                            .hover(|style| style.bg(rgb(0xc4ff77)))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.method_menu_open = false;
+                                this.workspace_notice =
+                                    Some("Request execution is not connected yet.".to_string());
+                                cx.notify();
+                            }))
+                            .child(ui_icon(UiIcon::ArrowRight, 12., 0x17200f))
+                            .child("Run"),
+                    ),
+            )
+            .when(self.method_menu_open, |bar| {
+                bar.child(
+                    div()
+                        .w_full()
+                        .px_2()
+                        .py_2()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(rgb(0x272d38))
+                        .bg(rgb(0x11151d))
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .children(method_options),
+                )
+            });
 
         let section_tabs = [
             (RequestSection::Request, "Request"),
@@ -1241,7 +1798,15 @@ impl HttpDesk {
                     .source_lines
                     .iter()
                     .enumerate()
-                    .map(|(index, line)| (request.source_start_line + index, line.clone()))
+                    .map(|(index, line)| {
+                        let line_number = request.source_start_line + index;
+                        let line = if line_number == request.line {
+                            format!("{} {}", self.request_method, self.request_url)
+                        } else {
+                            line.clone()
+                        };
+                        (line_number, line)
+                    })
                     .collect::<Vec<_>>(),
                 RequestSection::Headers => request
                     .headers
@@ -1343,72 +1908,6 @@ impl HttpDesk {
             .child(app_titlebar())
             .child(
                 div()
-                    .w_full()
-                    .h(px(50.))
-                    .flex_none()
-                    .px_5()
-                    .border_b_1()
-                    .border_color(rgb(0x252b37))
-                    .bg(rgb(0x10131a))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .text_size(px(11.))
-                            .text_color(rgb(0x8c95a5))
-                            .child(
-                                div()
-                                    .id("back-to-folders")
-                                    .role(gpui::Role::Button)
-                                    .aria_label("Back to selected folders")
-                                    .px_2()
-                                    .py_2()
-                                    .rounded_md()
-                                    .cursor_pointer()
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.active_folder = None;
-                                        cx.notify();
-                                    }))
-                                    .child(ui_icon(UiIcon::ArrowLeft, 14., 0xc5ccd7)),
-                            )
-                            .child("Folders")
-                            .child(div().text_color(rgb(0x4e5765)).child("/"))
-                            .child(
-                                div()
-                                    .max_w(px(280.))
-                                    .overflow_hidden()
-                                    .text_color(rgb(0xdce2eb))
-                                    .font_weight(gpui::FontWeight::MEDIUM)
-                                    .child(folder_name.clone()),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .id("change-folder")
-                            .role(gpui::Role::Button)
-                            .px_3()
-                            .py_2()
-                            .rounded_md()
-                            .border_1()
-                            .border_color(rgb(0x303743))
-                            .bg(rgb(0x151922))
-                            .text_size(px(10.))
-                            .text_color(rgb(0xbac3cf))
-                            .cursor_pointer()
-                            .hover(|style| style.border_color(rgb(0x46513f)))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.active_folder = None;
-                                cx.notify();
-                            }))
-                            .child("Change folder"),
-                    ),
-            )
-            .child(
-                div()
                     .id("workspace-layout")
                     .w_full()
                     .flex_1()
@@ -1427,12 +1926,10 @@ impl HttpDesk {
                     ))
                     .child(
                         div()
-                            .w(px(286.))
-                            .min_w(px(235.))
+                            .w(px(sidebar_width))
+                            .min_w(px(MIN_SIDEBAR_WIDTH))
                             .h_full()
                             .flex_none()
-                            .border_r_1()
-                            .border_color(rgb(0x252b37))
                             .bg(rgb(0x10131a))
                             .flex()
                             .flex_col()
@@ -1597,41 +2094,132 @@ impl HttpDesk {
                                     .border_color(rgb(0x252b37))
                                     .px_3()
                                     .py_3()
-                                    .flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .child(div().size(px(7.)).rounded_full().bg(rgb(0x71d39d)))
                                     .child(
                                         div()
-                                            .flex_1()
-                                            .flex()
-                                            .flex_col()
-                                            .gap_1()
-                                            .child(
-                                                div()
-                                                    .text_size(px(10.))
-                                                    .text_color(rgb(0xd4dbe4))
-                                                    .child("Local environment"),
-                                            )
-                                            .child(
-                                                div()
-                                                    .text_size(px(9.))
-                                                    .text_color(rgb(0x697384))
-                                                    .child("Base URL not configured"),
-                                            ),
-                                    )
-                                    .child(
-                                        div()
+                                            .id("back-to-folders")
+                                            .role(gpui::Role::Button)
+                                            .aria_label("Back to selected folders")
+                                            .focusable()
+                                            .w_full()
+                                            .h(px(36.))
                                             .px_2()
-                                            .py_1()
-                                            .rounded_sm()
+                                            .rounded_md()
                                             .border_1()
-                                            .border_color(rgb(0x333b47))
-                                            .bg(rgb(0x171c25))
-                                            .text_size(px(9.))
+                                            .border_color(rgb(0x303743))
+                                            .bg(rgb(0x151922))
+                                            .flex()
+                                            .items_center()
+                                            .gap_2()
+                                            .text_size(px(10.))
                                             .text_color(rgb(0xc4ccd8))
-                                            .child("Edit"),
+                                            .cursor_pointer()
+                                            .hover(|style| {
+                                                style
+                                                    .border_color(rgb(0x46513f))
+                                                    .text_color(rgb(0xb6f36b))
+                                            })
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.active_folder = None;
+                                                cx.notify();
+                                            }))
+                                            .child(ui_icon(UiIcon::ArrowLeft, 14., 0xc5ccd7))
+                                            .child("Back to folders"),
                                     ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id("sidebar-resizer")
+                            .role(gpui::Role::Splitter)
+                            .aria_label("Resize request sidebar")
+                            .aria_orientation(gpui::Orientation::Vertical)
+                            .aria_numeric_value(sidebar_width as f64)
+                            .aria_min_numeric_value(MIN_SIDEBAR_WIDTH as f64)
+                            .aria_max_numeric_value(
+                                clamp_sidebar_width(
+                                    f32::MAX,
+                                    window.viewport_size().width.as_f32(),
+                                ) as f64,
+                            )
+                            .focusable()
+                            .w(px(7.))
+                            .h_full()
+                            .flex_none()
+                            .bg(rgb(0x10131a))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_col_resize()
+                            .hover(|style| style.bg(rgb(0x1a2417)))
+                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                window.prevent_default();
+                                cx.stop_propagation();
+                            })
+                            .on_mouse_up(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| {
+                                    this.persist_sidebar_width();
+                                    cx.notify();
+                                }),
+                            )
+                            .on_mouse_up_out(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| {
+                                    this.persist_sidebar_width();
+                                    cx.notify();
+                                }),
+                            )
+                            .on_key_down(cx.listener(
+                                |this, event: &KeyDownEvent, window, cx| {
+                                    let viewport_width = window.viewport_size().width.as_f32();
+                                    let maximum =
+                                        clamp_sidebar_width(f32::MAX, viewport_width);
+                                    let step = if event.keystroke.modifiers.shift {
+                                        48.
+                                    } else {
+                                        16.
+                                    };
+                                    let next_width = match event.keystroke.key.as_str() {
+                                        "left" => Some(this.sidebar_width - step),
+                                        "right" => Some(this.sidebar_width + step),
+                                        "home" => Some(MIN_SIDEBAR_WIDTH),
+                                        "end" => Some(maximum),
+                                        _ => None,
+                                    };
+                                    if let Some(width) = next_width {
+                                        this.sidebar_width =
+                                            clamp_sidebar_width(width, viewport_width);
+                                        this.persist_sidebar_width();
+                                        window.prevent_default();
+                                        cx.notify();
+                                    }
+                                },
+                            ))
+                            .on_drag(
+                                SidebarResizeDrag {
+                                    start_mouse_x: window.mouse_position().x,
+                                    start_width: sidebar_width,
+                                },
+                                |_, _, _, cx| cx.new(|_| SidebarResizePreview),
+                            )
+                            .on_drag_move::<SidebarResizeDrag>(cx.listener(
+                                |this, event: &DragMoveEvent<SidebarResizeDrag>, window, cx| {
+                                    let drag = event.drag(cx);
+                                    let delta =
+                                        (event.event.position.x - drag.start_mouse_x).as_f32();
+                                    this.sidebar_width = clamp_sidebar_width(
+                                        drag.start_width + delta,
+                                        window.viewport_size().width.as_f32(),
+                                    );
+                                    cx.notify();
+                                },
+                            ))
+                            .child(
+                                div()
+                                    .w(px(2.))
+                                    .h(px(36.))
+                                    .rounded_full()
+                                    .bg(rgb(0x353d49)),
                             ),
                     )
                     .child(
@@ -1641,121 +2229,68 @@ impl HttpDesk {
                             .min_w(px(0.))
                             .h_full()
                             .overflow_y_scroll()
+                            .flex()
+                            .flex_col()
                             .px_8()
                             .py_7()
                                     .child(
                                         div()
                                             .w_full()
-                                    .max_w(px(880.))
-                                    .mx_auto()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_4()
-                                    .child(
-                                        div()
-                                            .w_full()
-                                            .mb_1()
+                                            .flex_1()
+                                            .min_h(px(0.))
                                             .flex()
-                                            .items_center()
-                                            .justify_between()
+                                            .flex_col()
                                             .gap_4()
                                             .child(
                                                 div()
+                                                    .w_full()
+                                                    .mb_1()
+                                                    .flex()
+                                                    .items_center()
+                                                    .justify_between()
+                                                    .gap_4()
+                                                    .child(
+                                                        div()
+                                                            .flex()
+                                                            .flex_col()
+                                                            .gap_2()
+                                                            .child(
+                                                                div()
+                                                                    .text_size(px(9.))
+                                                                    .font_family("monospace")
+                                                                    .text_color(rgb(0x697384))
+                                                                    .child(request_context),
+                                                            )
+                                                            .child(
+                                                                div()
+                                                                    .text_size(px(23.))
+                                                                    .font_weight(gpui::FontWeight::BOLD)
+                                                                    .child(request_title),
+                                                            ),
+                                                    ),
+                                            )
+                                            .child(request_bar)
+                                            .child(
+                                                div()
+                                                    .w_full()
+                                                    .rounded_lg()
+                                                    .border_1()
+                                                    .border_color(rgb(0x272d38))
+                                                    .bg(rgb(0x11151d))
                                                     .flex()
                                                     .flex_col()
-                                                    .gap_2()
                                                     .child(
                                                         div()
-                                                            .text_size(px(9.))
-                                                            .font_family("monospace")
-                                                            .text_color(rgb(0x697384))
-                                                            .child(request_context),
-                                                    )
-                                                    .child(
-                                                        div()
-                                                            .text_size(px(23.))
-                                                            .font_weight(gpui::FontWeight::BOLD)
-                                                            .child(request_title),
-                                                    ),
-                                            )
-                                            .child(
-                                                div()
-                                                    .id("send-request")
-                                                    .px_3()
-                                                    .py_2()
-                                                    .rounded_md()
-                                                    .bg(rgb(0xb6f36b))
-                                                    .text_size(px(10.))
-                                                    .font_weight(gpui::FontWeight::BOLD)
-                                                    .text_color(rgb(0x17200f))
-                                                    .cursor_pointer()
-                                                    .on_click(cx.listener(|this, _, _, cx| {
-                                                        this.workspace_notice = Some(
-                                                            "Request execution is not connected yet."
-                                                                .to_string(),
-                                                        );
-                                                        cx.notify();
-                                                    }))
-                                                    .child("Send"),
-                                            ),
-                                    )
-                                    .child(
-                                        div()
-                                            .w_full()
-                                            .rounded_lg()
-                                            .border_1()
-                                            .border_color(rgb(0x272d38))
-                                            .bg(rgb(0x11151d))
-                                            .flex()
-                                            .flex_col()
-                                            .child(
-                                                div()
-                                                    .w_full()
-                                                    .h(px(42.))
-                                                    .px_3()
-                                                    .border_b_1()
-                                                    .border_color(rgb(0x252b37))
-                                                    .flex()
-                                                    .items_center()
-                                                    .gap_3()
-                                                    .children(section_tabs),
-                                            )
-                                            .child(
-                                                div()
-                                                    .w_full()
-                                                    .min_h(px(62.))
-                                                    .px_3()
-                                                    .py_3()
-                                                    .flex()
-                                                    .items_center()
-                                                    .gap_3()
-                                                    .child(
-                                                        div()
-                                                            .min_w(px(52.))
-                                                            .h(px(29.))
-                                                            .px_2()
-                                                            .rounded_md()
-                                                            .border_1()
-                                                            .border_color(rgb(method_color))
-                                                            .bg(rgb(method_background))
+                                                            .w_full()
+                                                            .h(px(42.))
+                                                            .px_3()
+                                                            .border_b_1()
+                                                            .border_color(rgb(0x252b37))
                                                             .flex()
                                                             .items_center()
-                                                            .justify_center()
-                                                            .text_size(px(9.))
-                                                            .font_weight(gpui::FontWeight::BOLD)
-                                                            .text_color(rgb(method_color))
-                                                            .child(request_method),
+                                                            .gap_3()
+                                                            .children(section_tabs),
                                                     )
-                                                    .child(
-                                                        div()
-                                                            .flex_1()
-                                                            .overflow_hidden()
-                                                            .font_family("monospace")
-                                                            .text_size(px(11.))
-                                                            .text_color(rgb(0xdbe1e9))
-                                                            .child(request_url),
-                                                    ),
-                                            )
                                             .child(
                                                 div()
                                                     .id("request-code-lines")
@@ -1789,6 +2324,8 @@ impl HttpDesk {
                                     .child(
                                         div()
                                             .w_full()
+                                            .flex_1()
+                                            .min_h(px(180.))
                                             .rounded_lg()
                                             .border_1()
                                             .border_color(rgb(0x272d38))
@@ -1840,7 +2377,8 @@ impl HttpDesk {
                                             .child(
                                                 div()
                                                     .w_full()
-                                                    .min_h(px(110.))
+                                                    .flex_1()
+                                                    .min_h(px(0.))
                                                     .p_4()
                                                     .flex()
                                                     .items_start()
@@ -1872,6 +2410,10 @@ impl HttpDesk {
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
         let (folders, folder_config_path, status) = load_startup_folders();
+        let sidebar_width = folder_config_path
+            .as_deref()
+            .and_then(|path| load_saved_sidebar_width(path).ok().flatten())
+            .unwrap_or(DEFAULT_SIDEBAR_WIDTH);
         let bounds = Bounds::centered(None, size(px(1000.), px(700.)), cx);
         cx.open_window(
             WindowOptions {
@@ -1889,11 +2431,18 @@ fn main() {
                     active_folder: None,
                     folder_view: FolderView::List,
                     folder_config_path,
+                    sidebar_width,
                     file_filter: String::new(),
                     expanded_files: HashSet::new(),
                     active_request: None,
+                    request_method: String::new(),
+                    request_url: String::new(),
+                    request_url_cursor: 0,
+                    request_url_selected_all: false,
+                    method_menu_open: false,
                     request_section: RequestSection::Request,
                     search_focus: cx.focus_handle(),
+                    request_url_focus: cx.focus_handle(),
                     workspace_notice: None,
                     status,
                 })
@@ -1907,8 +2456,9 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        folder_grid_columns, http_files_in, http_request_count, load_saved_folders,
-        parse_http_requests, project_folder_in, requests_for_file, save_folder_paths,
+        clamp_sidebar_width, folder_grid_columns, http_files_in, http_request_count,
+        load_saved_folders, load_saved_sidebar_width, parse_http_requests, project_folder_in,
+        requests_for_file, save_folder_config, save_folder_paths, visible_text_range,
     };
     use std::{
         fs,
@@ -1970,6 +2520,45 @@ mod tests {
         assert_eq!(folder_grid_columns(1200.0), 3);
         assert_eq!(folder_grid_columns(1199.0), 2);
         assert_eq!(folder_grid_columns(1000.0), 2);
+    }
+
+    #[test]
+    fn clamps_sidebar_width_to_supported_and_responsive_bounds() {
+        assert_eq!(clamp_sidebar_width(120.0, 1000.0), 200.0);
+        assert_eq!(clamp_sidebar_width(600.0, 1000.0), 520.0);
+        assert_eq!(clamp_sidebar_width(600.0, 700.0), 380.0);
+        assert_eq!(clamp_sidebar_width(600.0, 300.0), 200.0);
+    }
+
+    #[test]
+    fn persists_sidebar_width_and_accepts_legacy_folder_config() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory = std::env::temp_dir().join(format!("http-desk-sidebar-config-{unique}"));
+        let config_path = directory.join("folders.json");
+
+        save_folder_config(&config_path, &[], Some(412.0)).unwrap();
+        assert_eq!(load_saved_sidebar_width(&config_path).unwrap(), Some(412.0));
+
+        fs::write(&config_path, r#"{"folders":[],"sidebar_width":640}"#).unwrap();
+        assert_eq!(load_saved_sidebar_width(&config_path).unwrap(), None);
+
+        fs::write(&config_path, r#"{"folders":[]}"#).unwrap();
+        assert_eq!(load_saved_sidebar_width(&config_path).unwrap(), None);
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn keeps_url_cursor_visible_inside_long_unicode_values() {
+        let url = "abçdefghij";
+        let cursor = "abçd".len();
+        let (start, end) = visible_text_range(url, cursor, 4);
+
+        assert_eq!(&url[start..end], "çdef");
+        assert_eq!(&url[start..cursor], "çd");
     }
 
     #[test]
