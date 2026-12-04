@@ -183,24 +183,12 @@ fn app_titlebar() -> impl IntoElement {
                         .child("H/"),
                 )
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            div()
-                                .text_size(px(13.))
-                                .font_weight(gpui::FontWeight::BOLD)
-                                .child("HTTP Desk"),
-                        )
-                        .child(div().size(px(1.)).h(px(14.)).bg(rgb(0x303743)))
-                        .child(
-                            div()
-                                .text_size(px(11.))
-                                .font_weight(gpui::FontWeight::MEDIUM)
-                                .text_color(rgb(0x8c95a5))
-                                .child("Local API workspace"),
-                        ),
+                    div().flex().items_center().gap_2().child(
+                        div()
+                            .text_size(px(13.))
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .child("HTTP Desk"),
+                    ),
                 ),
         )
         .child(window_drag_region())
@@ -209,20 +197,6 @@ fn app_titlebar() -> impl IntoElement {
                 .h_full()
                 .flex()
                 .items_center()
-                .gap_2()
-                .child(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .rounded_full()
-                        .border_1()
-                        .border_color(rgb(0x252b37))
-                        .bg(rgb(0x11141b))
-                        .text_size(px(11.))
-                        .font_weight(gpui::FontWeight::MEDIUM)
-                        .text_color(rgb(0x8c95a5))
-                        .child("Interface concept"),
-                )
                 .child(window_caption_controls()),
         )
 }
@@ -1472,9 +1446,6 @@ impl HttpDesk {
         let request_title = active_request
             .map(|request| request.label.clone())
             .unwrap_or_else(|| "No request selected".to_string());
-        let request_context = active_request
-            .map(|request| format!("{}  /  line {}", request.file, request.line))
-            .unwrap_or_else(|| folder_name.clone());
         let request_method = if active_request.is_some() {
             self.request_method.clone()
         } else {
@@ -2254,13 +2225,6 @@ impl HttpDesk {
                                                             .flex()
                                                             .flex_col()
                                                             .gap_2()
-                                                            .child(
-                                                                div()
-                                                                    .text_size(px(9.))
-                                                                    .font_family("monospace")
-                                                                    .text_color(rgb(0x697384))
-                                                                    .child(request_context),
-                                                            )
                                                             .child(
                                                                 div()
                                                                     .text_size(px(23.))
