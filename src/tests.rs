@@ -4,7 +4,10 @@ use crate::{
         http_files_in, load_saved_folder_view, load_saved_folders, load_saved_sidebar_width,
         project_folder_in, save_folder_config, save_folder_paths,
     },
-    http_requests::{http_request_count, parse_http_requests, requests_for_file},
+    http_requests::{
+        http_request_count, parse_http_requests, replace_request_line, requests_for_file,
+        update_request,
+    },
     models::FolderView,
 };
 use std::{
@@ -210,4 +213,33 @@ fn keeps_sidebar_requests_grouped_by_their_source_file() {
     assert_eq!(requests_for_file("users.http", &requests, "").len(), 1);
     assert_eq!(requests_for_file("auth.http", &requests, "logout").len(), 1);
     assert!(requests_for_file("users.http", &requests, "logout").is_empty());
+}
+
+#[test]
+fn replace_request_line_keeps_suffix_and_line_endings() {
+    let source = "### Login\r\nPOST {{base}}/login HTTP/1.1\r\nAccept: */*\r\n";
+    let updated = replace_request_line(source, 2, "PUT", "{{base}}/session").unwrap();
+
+    assert_eq!(
+        updated,
+        "### Login\r\nPUT {{base}}/session HTTP/1.1\r\nAccept: */*\r\n"
+    );
+    assert!(replace_request_line(source, 9, "GET", "x").is_none());
+}
+
+#[test]
+fn update_request_renames_existing_label_or_inserts_one() {
+    let labeled = "### Old\nGET /a\nAccept: */*\n";
+    let (updated, line) = update_request(labeled, 2, 1, Some("New"), "POST", "/b").unwrap();
+    assert_eq!(updated, "### New\nPOST /b\nAccept: */*\n");
+    assert_eq!(line, 2);
+
+    let bare = "GET /a\nAccept: */*\n";
+    let (updated, line) = update_request(bare, 1, 1, Some("Named"), "GET", "/a").unwrap();
+    assert_eq!(updated, "### Named\nGET /a\nAccept: */*\n");
+    assert_eq!(line, 2);
+
+    let (unchanged, line) = update_request(labeled, 2, 1, None, "GET", "/a").unwrap();
+    assert_eq!(unchanged, labeled);
+    assert_eq!(line, 2);
 }

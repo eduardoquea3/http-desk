@@ -87,6 +87,95 @@ pub(crate) fn parse_http_requests(file: &str, contents: &str) -> Vec<HttpRequest
     requests
 }
 
+/// Rewrites the request line (1-based `line`) with a new method and URL,
+/// keeping indentation, trailing tokens such as `HTTP/1.1`, and line endings.
+pub(crate) fn replace_request_line(
+    contents: &str,
+    line: usize,
+    method: &str,
+    url: &str,
+) -> Option<String> {
+    let mut output = String::with_capacity(contents.len() + url.len());
+    let mut replaced = false;
+
+    for (index, segment) in contents.split_inclusive('\n').enumerate() {
+        if index + 1 != line {
+            output.push_str(segment);
+            continue;
+        }
+
+        let body = segment.trim_end_matches(['\r', '\n']);
+        let ending = &segment[body.len()..];
+        let indent = &body[..body.len() - body.trim_start().len()];
+        let rest = body
+            .split_whitespace()
+            .skip(2)
+            .collect::<Vec<_>>()
+            .join(" ");
+
+        output.push_str(indent);
+        output.push_str(method);
+        output.push(' ');
+        output.push_str(url);
+        if !rest.is_empty() {
+            output.push(' ');
+            output.push_str(&rest);
+        }
+        output.push_str(ending);
+        replaced = true;
+    }
+
+    replaced.then_some(output)
+}
+
+/// Applies an edited method, URL and optional title to a request in `contents`.
+/// Returns the new file contents and the request line's new 1-based number
+/// (it moves down by one when a `###` title line has to be inserted).
+pub(crate) fn update_request(
+    contents: &str,
+    line: usize,
+    source_start_line: usize,
+    title: Option<&str>,
+    method: &str,
+    url: &str,
+) -> Option<(String, usize)> {
+    let replaced = replace_request_line(contents, line, method, url)?;
+    let Some(title) = title else {
+        return Some((replaced, line));
+    };
+
+    let has_label = source_start_line < line;
+    let newline = if contents.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut output = String::with_capacity(replaced.len() + title.len() + 8);
+    let mut new_line = line;
+
+    for (index, segment) in replaced.split_inclusive('\n').enumerate() {
+        let number = index + 1;
+        if has_label && number == source_start_line {
+            let body = segment.trim_end_matches(['\r', '\n']);
+            let indent = &body[..body.len() - body.trim_start().len()];
+            output.push_str(indent);
+            output.push_str("### ");
+            output.push_str(title);
+            output.push_str(&segment[body.len()..]);
+            continue;
+        }
+        if !has_label && number == line {
+            output.push_str("### ");
+            output.push_str(title);
+            output.push_str(newline);
+            new_line += 1;
+        }
+        output.push_str(segment);
+    }
+
+    Some((output, new_line))
+}
+
 pub(crate) fn requests_for_file(
     file: &str,
     requests: &[HttpRequest],
