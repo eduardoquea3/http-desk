@@ -8,7 +8,10 @@ use directories::ProjectDirs;
 
 use crate::{
     http_requests::http_requests_in,
-    models::{FolderConfig, FolderView, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, ProjectFolder},
+    models::{
+        AppearanceSettings, FolderConfig, FolderView, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH,
+        ProjectFolder,
+    },
 };
 
 pub(crate) fn http_files_in(directory: &Path) -> std::io::Result<Vec<String>> {
@@ -103,9 +106,28 @@ pub(crate) fn load_saved_folder_view(path: &Path) -> io::Result<FolderView> {
     Ok(config.folder_view)
 }
 
+pub(crate) fn load_saved_appearance(path: &Path) -> io::Result<AppearanceSettings> {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Ok(AppearanceSettings::default());
+        }
+        Err(error) => return Err(error),
+    };
+    let config: FolderConfig =
+        serde_json::from_reader(BufReader::new(file)).map_err(io::Error::other)?;
+    Ok(config.appearance)
+}
+
 #[cfg(test)]
 pub(crate) fn save_folder_paths(path: &Path, folders: &[ProjectFolder]) -> io::Result<()> {
-    save_folder_config(path, folders, None, FolderView::default())
+    save_folder_config(
+        path,
+        folders,
+        None,
+        FolderView::default(),
+        &AppearanceSettings::default(),
+    )
 }
 
 pub(crate) fn save_folder_config(
@@ -113,6 +135,7 @@ pub(crate) fn save_folder_config(
     folders: &[ProjectFolder],
     sidebar_width: Option<f32>,
     folder_view: FolderView,
+    appearance: &AppearanceSettings,
 ) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -122,6 +145,7 @@ pub(crate) fn save_folder_config(
         folders: folders.iter().map(|folder| folder.path.clone()).collect(),
         sidebar_width,
         folder_view,
+        appearance: appearance.clone(),
     };
     let file = File::create(path)?;
     serde_json::to_writer_pretty(file, &config).map_err(io::Error::other)

@@ -1,14 +1,14 @@
 use crate::{
     app::{clamp_sidebar_width, folder_grid_columns, visible_text_range},
     folders::{
-        http_files_in, load_saved_folder_view, load_saved_folders, load_saved_sidebar_width,
-        project_folder_in, save_folder_config, save_folder_paths,
+        http_files_in, load_saved_appearance, load_saved_folder_view, load_saved_folders,
+        load_saved_sidebar_width, project_folder_in, save_folder_config, save_folder_paths,
     },
     http_requests::{
         http_request_count, parse_http_requests, replace_request_line, requests_for_file,
         update_request,
     },
-    models::FolderView,
+    models::{AppearanceSettings, FolderView, Theme},
 };
 use std::{
     fs,
@@ -100,7 +100,14 @@ fn persists_sidebar_width_and_accepts_legacy_folder_config() {
     let directory = std::env::temp_dir().join(format!("http-desk-sidebar-config-{unique}"));
     let config_path = directory.join("folders.json");
 
-    save_folder_config(&config_path, &[], Some(412.0), FolderView::Grid).unwrap();
+    save_folder_config(
+        &config_path,
+        &[],
+        Some(412.0),
+        FolderView::Grid,
+        &AppearanceSettings::default(),
+    )
+    .unwrap();
     assert_eq!(load_saved_sidebar_width(&config_path).unwrap(), Some(412.0));
     assert_eq!(
         load_saved_folder_view(&config_path).unwrap(),
@@ -242,4 +249,41 @@ fn update_request_renames_existing_label_or_inserts_one() {
     let (unchanged, line) = update_request(labeled, 2, 1, None, "GET", "/a").unwrap();
     assert_eq!(unchanged, labeled);
     assert_eq!(line, 2);
+}
+
+#[test]
+fn appearance_round_trips_and_legacy_configs_use_defaults() {
+    let directory = std::env::temp_dir().join(format!(
+        "http-desk-appearance-{}",
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&directory).unwrap();
+    let config_path = directory.join("folders.json");
+
+    let appearance = AppearanceSettings {
+        theme: Theme::Light,
+        font_size: 18,
+        font_family: Some("Georgia".to_string()),
+    };
+    save_folder_config(&config_path, &[], None, FolderView::List, &appearance).unwrap();
+    assert_eq!(load_saved_appearance(&config_path).unwrap(), appearance);
+
+    fs::write(
+        &config_path,
+        r#"{"folders": [], "appearance": {"theme": "light", "font_size": "large"}}"#,
+    )
+    .unwrap();
+    let legacy = load_saved_appearance(&config_path).unwrap();
+    assert_eq!((legacy.theme, legacy.font_size), (Theme::Light, 16));
+
+    fs::write(&config_path, r#"{"folders": []}"#).unwrap();
+    assert_eq!(
+        load_saved_appearance(&config_path).unwrap(),
+        AppearanceSettings::default()
+    );
+
+    fs::remove_dir_all(&directory).unwrap();
 }

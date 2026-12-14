@@ -13,8 +13,9 @@ impl HttpDesk {
         } else {
             viewport_width
         };
-        let grid_card_width =
-            (container_width - px(48.) - px(12.) * (grid_columns - 1)) / px(grid_columns as f32);
+        let grid_card_width = (container_width - px(48.) - px(12.) * (grid_columns - 1))
+            / px(grid_columns as f32)
+            - 0.5;
 
         let folder_cards = self
             .folders
@@ -44,11 +45,15 @@ impl HttpDesk {
 
         div()
             .size_full()
+            .relative()
+            .when_some(self.appearance.font_family.clone(), |root, family| {
+                root.font_family(family)
+            })
             .bg(rgb(0x0b0d12))
             .text_color(rgb(0xeef1f6))
             .flex()
             .flex_col()
-            .child(app_titlebar())
+            .child(app_titlebar(None, cx.listener(HttpDesk::open_settings)))
             .child(
                 div()
                     .flex_1()
@@ -65,35 +70,29 @@ impl HttpDesk {
                             .gap_6()
                             .child(
                                 div()
+                                    .w_full()
+                                    .flex()
+                                    .items_end()
+                                    .justify_between()
+                                    .gap_4()
+                                    .child(div()
                                     .flex()
                                     .flex_col()
                                     .gap_2()
                                     .child(
                                         div()
-                                            .text_size(px(30.))
+                                            .text_size(fs(30.))
                                             .font_weight(gpui::FontWeight::BOLD)
                                             .child("Tus proyectos"),
                                     )
                                     .child(
                                         div()
                                             .max_w(px(600.))
-                                            .text_sm()
+                                            .text_size(fs(13.))
                                             .text_color(rgb(0x8c95a5))
                                             .child("Selecciona una carpeta para ver sus solicitudes HTTP."),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_3()
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .items_center()
-                                            .justify_end()
-                                            .child(
-                                                div()
+                                    ),)
+                                    .child(div()
                                                     .flex()
                                                     .items_center()
                                                     .gap_1()
@@ -120,7 +119,7 @@ impl HttpDesk {
                                                             .flex()
                                                             .items_center()
                                                             .justify_center()
-                                                            .text_sm()
+                                                            .text_size(fs(13.))
                                                             .text_color(if self.folder_view
                                                                 == FolderView::List
                                                             {
@@ -165,7 +164,7 @@ impl HttpDesk {
                                                             .flex()
                                                             .items_center()
                                                             .justify_center()
-                                                            .text_sm()
+                                                            .text_size(fs(13.))
                                                             .text_color(if self.folder_view
                                                                 == FolderView::Grid
                                                             {
@@ -191,9 +190,13 @@ impl HttpDesk {
                                                                     0x737d8d
                                                                 },
                                                             )),
-                                                    ),
-                                            ),
-                                    )
+                                                    ),),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_4()
                                     .child(
                                         if self.folders.is_empty() {
                                             div()
@@ -203,7 +206,7 @@ impl HttpDesk {
                                                 .border_1()
                                                 .border_color(rgb(0x272d38))
                                                 .bg(rgb(0x11141b))
-                                                .text_sm()
+                                                .text_size(fs(13.))
                                                 .text_color(rgb(0x8c95a5))
                                                 .child("Aún no hay carpetas. Agrega una para comenzar.")
                                         } else {
@@ -223,7 +226,7 @@ impl HttpDesk {
                                             .items_center()
                                             .justify_center()
                                             .gap_2()
-                                            .text_sm()
+                                            .text_size(fs(13.))
                                             .text_color(rgb(0xc5ccd7))
                                             .cursor_pointer()
                                             .on_click(cx.listener(|_this, _, _, cx| {
@@ -292,7 +295,7 @@ impl HttpDesk {
                                     )
                                     .child(
                                         div()
-                                            .text_xs()
+                                            .text_size(fs(11.))
                                             .text_color(rgb(0x697384))
                                             .text_center()
                                             .child(self.status.clone()),
@@ -300,6 +303,9 @@ impl HttpDesk {
                             ),
                     ),
             )
+            .when(self.settings_open, |root| {
+                root.child(self.render_settings_modal(cx))
+            })
             .into_any_element()
     }
 }

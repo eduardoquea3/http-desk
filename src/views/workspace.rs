@@ -8,13 +8,17 @@ impl HttpDesk {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let folder_name = folder_name(&folder.path);
-        let folder_path = display_path(&folder.path);
         let sidebar_width =
             clamp_sidebar_width(self.sidebar_width, window.viewport_size().width.as_f32());
         let visible_sidebar_width = if self.sidebar_collapsed {
             0.0
         } else {
             sidebar_width
+        };
+        let sidebar_target_width = if self.sidebar_collapsed {
+            0.0
+        } else {
+            sidebar_width + 7.0
         };
         let search_focused = self.search_focus.is_focused(window);
         let request_url_focused = self.request_url_focus.is_focused(window);
@@ -38,82 +42,99 @@ impl HttpDesk {
             .map(|(file_index, (file, requests, _))| {
                 let expanded = !filter.is_empty() || self.expanded_files.contains(file);
                 let file_to_toggle = file.clone();
-                let mut group =
-                    div().w_full().flex().flex_col().gap_0().child(
-                        div()
-                            .id(format!("file-group-{file_index}"))
-                            .w_full()
-                            .h(px(34.))
-                            .px_2()
-                            .rounded_md()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .text_color(rgb(0xbbc3cf))
-                            .text_size(px(10.))
-                            .cursor_pointer()
-                            .hover(|style| style.bg(rgb(0x191e27)))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if !this.expanded_files.remove(&file_to_toggle) {
-                                    this.expanded_files.insert(file_to_toggle.clone());
-                                }
-                                cx.notify();
-                            }))
-                            .child(
-                                div()
-                                    .w(px(16.))
-                                    .h(px(16.))
-                                    .flex_none()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .child(
-                                        svg()
-                                            .data(include_bytes!(
-                                                "../../assets/icons/chevron-right.svg"
-                                            ))
-                                            .size(px(12.))
-                                            .text_color(rgb(0x778391))
-                                            .with_spring(
-                                                format!("file-chevron-{file}"),
-                                                SpringAnimation::new(SpringConfig::new(
-                                                    420.0, 42.0, 1.0,
+                let file_stem = std::path::Path::new(file)
+                    .file_stem()
+                    .map(|stem| stem.to_string_lossy().to_string())
+                    .unwrap_or_else(|| file.clone());
+                let file_badge = file_stem.chars().take(2).collect::<String>().to_uppercase();
+                let mut group = div().w_full().flex().flex_col().gap_0().child(
+                    div()
+                        .id(format!("file-group-{file_index}"))
+                        .group(format!("file-group-{file_index}"))
+                        .w_full()
+                        .h(px(34.))
+                        .px_2()
+                        .rounded_md()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .text_color(rgb(0xbbc3cf))
+                        .text_size(fs(10.))
+                        .cursor_pointer()
+                        .hover(|style| style.bg(rgb(0x191e27)))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !this.expanded_files.remove(&file_to_toggle) {
+                                this.expanded_files.insert(file_to_toggle.clone());
+                            }
+                            cx.notify();
+                        }))
+                        .child(
+                            div()
+                                .relative()
+                                .size(px(20.))
+                                .flex_none()
+                                .rounded_sm()
+                                .border_1()
+                                .border_color(rgb(0x32404d))
+                                .bg(rgb(0x18212a))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    div()
+                                        .text_size(fs(8.))
+                                        .font_weight(gpui::FontWeight::BOLD)
+                                        .text_color(rgb(0x86b5d4))
+                                        .group_hover(format!("file-group-{file_index}"), |style| {
+                                            style.opacity(0.)
+                                        })
+                                        .child(file_badge),
+                                )
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .inset_0()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .opacity(0.)
+                                        .group_hover(format!("file-group-{file_index}"), |style| {
+                                            style.opacity(1.)
+                                        })
+                                        .child(
+                                            svg()
+                                                .data(include_bytes!(
+                                                    "../../assets/icons/chevron-right.svg"
                                                 ))
-                                                .to(if expanded {
-                                                    std::f32::consts::FRAC_PI_2
-                                                } else {
-                                                    0.0
-                                                }),
-                                                |icon, angle| {
-                                                    icon.with_transformation(
-                                                        Transformation::rotate(radians(angle)),
-                                                    )
-                                                },
-                                            ),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .size(px(18.))
-                                    .rounded_sm()
-                                    .border_1()
-                                    .border_color(rgb(0x32404d))
-                                    .bg(rgb(0x18212a))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .text_size(px(7.))
-                                    .text_color(rgb(0x86b5d4))
-                                    .child(".H"),
-                            )
-                            .child(div().flex_1().child(file.clone()))
-                            .child(
-                                div()
-                                    .text_size(px(9.))
-                                    .text_color(rgb(0x657080))
-                                    .child(requests.len().to_string()),
-                            ),
-                    );
+                                                .size(px(12.))
+                                                .text_color(rgb(0xc4ccd8))
+                                                .with_spring(
+                                                    format!("file-chevron-{file}"),
+                                                    SpringAnimation::new(SpringConfig::new(
+                                                        420.0, 42.0, 1.0,
+                                                    ))
+                                                    .to(if expanded {
+                                                        std::f32::consts::FRAC_PI_2
+                                                    } else {
+                                                        0.0
+                                                    }),
+                                                    |icon, angle| {
+                                                        icon.with_transformation(
+                                                            Transformation::rotate(radians(angle)),
+                                                        )
+                                                    },
+                                                ),
+                                        ),
+                                ),
+                        )
+                        .child(div().flex_1().child(file_stem))
+                        .child(
+                            div()
+                                .text_size(fs(9.))
+                                .text_color(rgb(0x657080))
+                                .child(requests.len().to_string()),
+                        ),
+                );
 
                 let request_rows = requests
                     .iter()
@@ -145,14 +166,14 @@ impl HttpDesk {
                             .hover(|style| style.bg(rgb(0x191e27)))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.select_request(Some(request_to_select.clone()));
-                                this.request_section = RequestSection::Request;
+                                this.request_section = RequestSection::Headers;
                                 this.workspace_notice = None;
                                 cx.notify();
                             }))
                             .child(
                                 div()
                                     .w(px(34.))
-                                    .text_size(px(8.))
+                                    .text_size(fs(8.))
                                     .font_weight(gpui::FontWeight::BOLD)
                                     .text_color(rgb(method_color))
                                     .child(request.method.clone()),
@@ -161,7 +182,7 @@ impl HttpDesk {
                                 div()
                                     .flex_1()
                                     .overflow_hidden()
-                                    .text_size(px(9.))
+                                    .text_size(fs(9.))
                                     .text_color(if active { rgb(0xe2eadb) } else { rgb(0xaeb7c4) })
                                     .child(request.label.clone()),
                             )
@@ -207,9 +228,15 @@ impl HttpDesk {
             "Ctrl K"
         };
         let active_request = self.active_request.as_ref();
-        let request_title = active_request
-            .map(|request| request.label.clone())
-            .unwrap_or_else(|| "No request selected".to_string());
+        let title_editable = active_request.is_some();
+        let title_editing = self.request_title_editing && title_editable;
+        let title_focused = title_editing && self.request_title_focus.is_focused(window);
+        let request_title = if title_editable {
+            self.request_title.clone()
+        } else {
+            "No request selected".to_string()
+        };
+        let title_selected = self.request_title_selected_all && title_focused;
         let request_method = if active_request.is_some() {
             self.request_method.clone()
         } else {
@@ -252,6 +279,7 @@ impl HttpDesk {
                 .role(gpui::Role::Button)
                 .aria_label(format!("Use {method} method"))
                 .focusable()
+                .w_full()
                 .px_3()
                 .py_2()
                 .rounded_sm()
@@ -260,7 +288,7 @@ impl HttpDesk {
                 } else {
                     rgb(0x151922)
                 })
-                .text_size(px(9.))
+                .text_size(fs(9.))
                 .font_family("monospace")
                 .font_weight(gpui::FontWeight::BOLD)
                 .text_color(rgb(color))
@@ -329,162 +357,194 @@ impl HttpDesk {
                         })
                 },
             );
-        let request_bar = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .id("request-bar")
-                    .w_full()
-                    .min_h(px(58.))
-                    .px_3()
-                    .py_2()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(rgb(0x272d38))
-                    .bg(rgb(0x11151d))
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .id("request-method-select")
-                            .role(gpui::Role::Button)
-                            .aria_label("Select HTTP method")
-                            .focusable()
-                            .w(px(100.))
-                            .h(px(36.))
-                            .flex_none()
-                            .px_3()
-                            .rounded_md()
-                            .border_1()
-                            .border_color(rgb(method_color))
-                            .bg(rgb(method_background))
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .gap_2()
-                            .text_size(px(10.))
-                            .font_family("monospace")
-                            .font_weight(gpui::FontWeight::BOLD)
-                            .text_color(rgb(method_color))
-                            .cursor_pointer()
-                            .hover(|style| style.border_color(rgb(0x536d38)))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if this.active_request.is_some() {
-                                    this.method_menu_open = !this.method_menu_open;
-                                    this.request_url_selected_all = false;
-                                    cx.notify();
-                                }
-                            }))
-                            .child(request_method.clone())
-                            .child(
-                                div()
-                                    .text_color(rgb(0x8c95a5))
-                                    .child(if self.method_menu_open { "⌃" } else { "⌄" }),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .id("request-url-input")
-                            .role(gpui::Role::TextInput)
-                            .aria_label("Request URL")
-                            .aria_value(request_url.clone())
-                            .track_focus(&self.request_url_focus)
-                            .focusable()
-                            .flex_1()
-                            .min_w(px(0.))
-                            .h(px(36.))
-                            .px_3()
-                            .rounded_md()
-                            .border_1()
-                            .border_color(if request_url_focused {
-                                rgb(0x536d38)
-                            } else {
-                                rgb(0x252b37)
-                            })
-                            .bg(rgb(0x0e1117))
-                            .flex()
-                            .items_center()
-                            .font_family("monospace")
-                            .text_size(px(11.))
-                            .cursor_text()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                if this.active_request.is_some() {
-                                    this.method_menu_open = false;
-                                    this.request_url_selected_all = false;
-                                    this.request_url_cursor = this.request_url.len();
-                                    window.focus(&this.request_url_focus, cx);
-                                    cx.notify();
-                                }
-                            }))
-                            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                                this.handle_request_url_key(event, window, cx);
-                            }))
-                            .child(
-                                div()
-                                    .w_full()
-                                    .min_w(px(0.))
-                                    .overflow_hidden()
-                                    .text_color(if self.request_url.is_empty() {
-                                        rgb(0x737d8c)
-                                    } else {
-                                        rgb(0xdbe1e9)
-                                    })
-                                    .child(url_content),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .id("send-request")
-                            .role(gpui::Role::Button)
-                            .aria_label("Run request")
-                            .focusable()
-                            .flex_none()
-                            .px_4()
-                            .h(px(36.))
-                            .rounded_md()
-                            .bg(rgb(0xb6f36b))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .gap_2()
-                            .text_size(px(10.))
-                            .font_weight(gpui::FontWeight::BOLD)
-                            .text_color(rgb(0x17200f))
-                            .cursor_pointer()
-                            .hover(|style| style.bg(rgb(0xc4ff77)))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.method_menu_open = false;
-                                this.workspace_notice =
-                                    Some("Request execution is not connected yet.".to_string());
-                                cx.notify();
-                            }))
-                            .child(ui_icon(UiIcon::ArrowRight, 12., 0x17200f))
-                            .child("Run"),
-                    ),
-            )
-            .when(self.method_menu_open, |bar| {
-                bar.child(
+        let request_bar = div().w_full().flex().flex_col().gap_1().child(
+            div()
+                .id("request-bar")
+                .w_full()
+                .min_h(px(58.))
+                .px_3()
+                .py_2()
+                .rounded_lg()
+                .border_1()
+                .border_color(rgb(0x272d38))
+                .bg(rgb(0x11151d))
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(
                     div()
-                        .w_full()
-                        .px_2()
-                        .py_2()
+                        .relative()
+                        .flex_none()
+                        .child(
+                            div()
+                                .id("request-method-select")
+                                .role(gpui::Role::Button)
+                                .aria_label("Select HTTP method")
+                                .focusable()
+                                .w(px(100.))
+                                .h(px(36.))
+                                .flex_none()
+                                .px_3()
+                                .rounded_md()
+                                .border_1()
+                                .border_color(rgb(method_color))
+                                .bg(rgb(method_background))
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_2()
+                                .text_size(fs(10.))
+                                .font_family("monospace")
+                                .font_weight(gpui::FontWeight::BOLD)
+                                .text_color(rgb(method_color))
+                                .cursor_pointer()
+                                .hover(|style| style.border_color(rgb(0x536d38)))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if this.active_request.is_some() {
+                                        this.method_menu_open = !this.method_menu_open;
+                                        this.request_url_selected_all = false;
+                                        cx.notify();
+                                    }
+                                }))
+                                .child(request_method.clone())
+                                .child(
+                                    div()
+                                        .text_color(rgb(0x8c95a5))
+                                        .child(if self.method_menu_open { "⌃" } else { "⌄" }),
+                                ),
+                        )
+                        .when(self.method_menu_open, |wrapper| {
+                            wrapper.child(
+                                gpui::deferred(
+                                    div()
+                                        .absolute()
+                                        .top(px(40.))
+                                        .left_0()
+                                        .w(px(140.))
+                                        .p_1()
+                                        .occlude()
+                                        .rounded_md()
+                                        .border_1()
+                                        .border_color(rgb(0x272d38))
+                                        .bg(rgb(0x151922))
+                                        .flex()
+                                        .flex_col()
+                                        .gap_1()
+                                        .children(method_options),
+                                )
+                                .with_priority(10),
+                            )
+                        }),
+                )
+                .child(
+                    div()
+                        .id("request-url-input")
+                        .role(gpui::Role::TextInput)
+                        .aria_label("Request URL")
+                        .aria_value(request_url.clone())
+                        .track_focus(&self.request_url_focus)
+                        .focusable()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .h(px(36.))
+                        .px_3()
                         .rounded_md()
                         .border_1()
-                        .border_color(rgb(0x272d38))
-                        .bg(rgb(0x11151d))
+                        .border_color(if request_url_focused {
+                            rgb(0x536d38)
+                        } else {
+                            rgb(0x252b37)
+                        })
+                        .bg(rgb(0x0e1117))
                         .flex()
                         .items_center()
-                        .gap_1()
-                        .children(method_options),
+                        .font_family("monospace")
+                        .text_size(fs(11.))
+                        .cursor_text()
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            if this.active_request.is_some() {
+                                this.method_menu_open = false;
+                                this.request_url_selected_all = false;
+                                this.request_url_cursor = this.request_url.len();
+                                window.focus(&this.request_url_focus, cx);
+                                cx.notify();
+                            }
+                        }))
+                        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                            this.handle_request_url_key(event, window, cx);
+                        }))
+                        .child(
+                            div()
+                                .w_full()
+                                .min_w(px(0.))
+                                .overflow_hidden()
+                                .text_color(if self.request_url.is_empty() {
+                                    rgb(0x737d8c)
+                                } else {
+                                    rgb(0xdbe1e9)
+                                })
+                                .child(url_content),
+                        ),
                 )
-            });
+                .child(
+                    div()
+                        .id("send-request")
+                        .role(gpui::Role::Button)
+                        .aria_label("Run request")
+                        .focusable()
+                        .flex_none()
+                        .px_4()
+                        .h(px(36.))
+                        .rounded_md()
+                        .bg(rgb(0xb6f36b))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .gap_2()
+                        .text_size(fs(10.))
+                        .font_weight(gpui::FontWeight::BOLD)
+                        .text_color(rgb(0x17200f))
+                        .cursor_pointer()
+                        .hover(|style| style.bg(rgb(0xc4ff77)))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.method_menu_open = false;
+                            this.workspace_notice =
+                                Some("Request execution is not connected yet.".to_string());
+                            cx.notify();
+                        }))
+                        .child(ui_icon(UiIcon::ArrowRight, 12., 0x17200f))
+                        .child("Run"),
+                )
+                .child(
+                    div()
+                        .id("save-request")
+                        .role(gpui::Role::Button)
+                        .aria_label("Save request")
+                        .focusable()
+                        .flex_none()
+                        .px_4()
+                        .h(px(36.))
+                        .rounded_md()
+                        .border_1()
+                        .border_color(rgb(0x303743))
+                        .bg(rgb(0x151922))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_size(fs(10.))
+                        .font_weight(gpui::FontWeight::BOLD)
+                        .text_color(rgb(0xc4ccd8))
+                        .cursor_pointer()
+                        .hover(|style| style.border_color(rgb(0x536d38)).text_color(rgb(0xb6f36b)))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.save_active_request();
+                            cx.notify();
+                        }))
+                        .child("Save"),
+                ),
+        );
 
         let section_tabs = [
-            (RequestSection::Request, "Request"),
             (RequestSection::Headers, "Headers"),
             (RequestSection::Body, "Body"),
         ]
@@ -492,7 +552,6 @@ impl HttpDesk {
         .map(|(section, label)| {
             let selected = self.request_section == section;
             let count = active_request.map(|request| match section {
-                RequestSection::Request => None,
                 RequestSection::Headers => Some(request.headers.len()),
                 RequestSection::Body => None,
             });
@@ -513,7 +572,7 @@ impl HttpDesk {
                 })
                 .flex()
                 .items_center()
-                .text_size(px(10.))
+                .text_size(fs(10.))
                 .text_color(if selected {
                     rgb(0xe4e9f0)
                 } else {
@@ -530,20 +589,6 @@ impl HttpDesk {
 
         let request_lines = active_request
             .map(|request| match self.request_section {
-                RequestSection::Request => request
-                    .source_lines
-                    .iter()
-                    .enumerate()
-                    .map(|(index, line)| {
-                        let line_number = request.source_start_line + index;
-                        let line = if line_number == request.line {
-                            format!("{} {}", self.request_method, self.request_url)
-                        } else {
-                            line.clone()
-                        };
-                        (line_number, line)
-                    })
-                    .collect::<Vec<_>>(),
                 RequestSection::Headers => request
                     .headers
                     .iter()
@@ -564,13 +609,12 @@ impl HttpDesk {
                     .w_full()
                     .px_4()
                     .py_3()
-                    .text_size(px(10.))
+                    .text_size(fs(10.))
                     .text_color(rgb(0x778391))
                     .child(if active_request.is_none() {
                         "Select a request to inspect its definition."
                     } else {
                         match self.request_section {
-                            RequestSection::Request => "No request source is available.",
                             RequestSection::Headers => "This request has no headers.",
                             RequestSection::Body => "This request has no body.",
                         }
@@ -599,7 +643,7 @@ impl HttpDesk {
                         .px_3()
                         .py(px(2.))
                         .font_family("monospace")
-                        .text_size(px(10.))
+                        .text_size(fs(10.))
                         .child(
                             div()
                                 .w(px(28.))
@@ -637,13 +681,21 @@ impl HttpDesk {
 
         div()
             .size_full()
+            .relative()
+            .when_some(self.appearance.font_family.clone(), |root, family| {
+                root.font_family(family)
+            })
             .bg(rgb(0x0b0d12))
             .text_color(rgb(0xeef1f6))
             .flex()
             .flex_col()
             .key_context("Workspace")
+            .track_focus(&self.workspace_focus)
             .on_action(cx.listener(HttpDesk::toggle_sidebar))
-            .child(app_titlebar())
+            .child(app_titlebar(
+                Some(folder_name.clone()),
+                cx.listener(HttpDesk::open_settings),
+            ))
             .child(
                 div()
                     .id("workspace-layout")
@@ -651,6 +703,7 @@ impl HttpDesk {
                     .flex_1()
                     .min_h(px(0.))
                     .flex()
+                    .p_2()
                     .on_key_down(cx.listener(
                         |this, event: &KeyDownEvent, window, cx| {
                             let uses_control = event.keystroke.modifiers.control
@@ -663,51 +716,26 @@ impl HttpDesk {
                             }
                         },
                     ))
-                    .when(!self.sidebar_collapsed, |layout| {
-                        layout.child(
+                    .child(
+                        div()
+                            .id("sidebar-shell")
+                            .h_full()
+                            .flex_none()
+                            .overflow_hidden()
+                            .flex()
+                            .child(
                         div()
                             .w(px(sidebar_width))
                             .min_w(px(MIN_SIDEBAR_WIDTH))
                             .h_full()
                             .flex_none()
+                            .rounded_xl()
+                            .border_1()
+                            .border_color(rgb(0x272d38))
+                            .overflow_hidden()
                             .bg(rgb(0x10131a))
                             .flex()
                             .flex_col()
-                            .child(
-                                div()
-                                    .w_full()
-                                    .px_4()
-                                    .pt_5()
-                                    .pb_4()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_2()
-                                    .child(
-                                        div()
-                                            .text_size(px(9.))
-                                            .font_weight(gpui::FontWeight::BOLD)
-                                            .text_color(rgb(0x697384))
-                                            .child("CURRENT FOLDER"),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(14.))
-                                            .font_weight(gpui::FontWeight::BOLD)
-                                            .child(folder_name.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .w_full()
-                                            .flex()
-                                            .items_center()
-                                            .gap_2()
-                                            .text_size(px(9.))
-                                            .font_family("monospace")
-                                            .text_color(rgb(0x697384))
-                                            .child(ui_icon(UiIcon::Folder, 12., 0xb59f6b))
-                                            .child(folder_path),
-                                    ),
-                            )
                             .child(
                                 div()
                                     .id("file-search")
@@ -717,6 +745,7 @@ impl HttpDesk {
                                     .focusable()
                                     .h(px(34.))
                                     .mx_3()
+                                    .mt_3()
                                     .mb_4()
                                     .px_2()
                                     .rounded_md()
@@ -730,7 +759,7 @@ impl HttpDesk {
                                     .flex()
                                     .items_center()
                                     .gap_2()
-                                    .text_size(px(10.))
+                                    .text_size(fs(10.))
                                     .cursor_text()
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         window.focus(&this.search_focus, cx);
@@ -771,7 +800,7 @@ impl HttpDesk {
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(8.))
+                                            .text_size(fs(8.))
                                             .font_family("monospace")
                                             .text_color(rgb(0x687282))
                                             .child(search_hint),
@@ -785,7 +814,7 @@ impl HttpDesk {
                                     .flex()
                                     .items_center()
                                     .justify_between()
-                                    .text_size(px(9.))
+                                    .text_size(fs(9.))
                                     .font_weight(gpui::FontWeight::BOLD)
                                     .text_color(rgb(0x7d8796))
                                     .child("REQUEST FILES")
@@ -814,7 +843,7 @@ impl HttpDesk {
                                             div()
                                                 .px_2()
                                                 .py_3()
-                                                .text_size(px(10.))
+                                                .text_size(fs(10.))
                                                 .text_color(rgb(0x8c95a5))
                                                 .child(if folder.http_files.is_empty() {
                                                     "No .http files found in this folder."
@@ -829,28 +858,27 @@ impl HttpDesk {
                             .child(
                                 div()
                                     .w_full()
+                                    .h(px(44.))
                                     .flex_none()
                                     .border_t_1()
                                     .border_color(rgb(0x252b37))
-                                    .px_3()
-                                    .py_3()
+                                    .p_1()
                                     .child(
                                         div()
                                             .id("back-to-folders")
                                             .role(gpui::Role::Button)
                                             .aria_label("Back to selected folders")
                                             .focusable()
-                                            .w_full()
-                                            .h(px(36.))
-                                            .px_2()
-                                            .rounded_md()
+                                            .size_full()
+                                            .px_3()
+                                            .rounded_lg()
                                             .border_1()
                                             .border_color(rgb(0x303743))
                                             .bg(rgb(0x151922))
                                             .flex()
                                             .items_center()
                                             .gap_2()
-                                            .text_size(px(10.))
+                                            .text_size(fs(10.))
                                             .text_color(rgb(0xc4ccd8))
                                             .cursor_pointer()
                                             .hover(|style| {
@@ -866,9 +894,8 @@ impl HttpDesk {
                                             .child("Back to folders"),
                                     ),
                             ),
-                    )})
-                    .when(!self.sidebar_collapsed, |layout| {
-                        layout.child(
+                    )
+                            .child(
                         div()
                             .id("sidebar-resizer")
                             .role(gpui::Role::Splitter)
@@ -886,7 +913,6 @@ impl HttpDesk {
                             .w(px(7.))
                             .h_full()
                             .flex_none()
-                            .bg(rgb(0x10131a))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -962,7 +988,14 @@ impl HttpDesk {
                                     .rounded_full()
                                     .bg(rgb(0x353d49)),
                             ),
-                    )})
+                    )
+                            .with_spring(
+                                "sidebar-toggle",
+                                SpringAnimation::new(SpringConfig::new(420.0, 42.0, 1.0))
+                                    .to(sidebar_target_width),
+                                |element, width| element.w(px(width.max(0.))),
+                            ),
+                    )
                     .child(
                         div()
                             .id("workspace-content")
@@ -972,13 +1005,16 @@ impl HttpDesk {
                             .overflow_y_scroll()
                             .flex()
                             .flex_col()
-                            .px_8()
-                            .py_7()
+                            .rounded_xl()
+                            .border_1()
+                            .border_color(rgb(0x272d38))
+                            .bg(rgb(0x0e1117))
+                            .px_6()
+                            .py_5()
                                     .child(
                                         div()
                                             .w_full()
                                             .flex_1()
-                                            .min_h(px(0.))
                                             .flex()
                                             .flex_col()
                                             .gap_4()
@@ -997,9 +1033,102 @@ impl HttpDesk {
                                                             .gap_2()
                                                             .child(
                                                                 div()
-                                                                    .text_size(px(23.))
+                                                                    .group("request-title-row")
+                                                                    .flex()
+                                                                    .items_center()
+                                                                    .gap_2()
+                                                                    .child(
+                                                                div()
+                                                                    .id("request-title-input")
+                                                                    .role(gpui::Role::TextInput)
+                                                                    .aria_label("Request title")
+                                                                    .aria_value(request_title.clone())
+                                                                    .track_focus(&self.request_title_focus)
+                                                                    .focusable()
+                                                                    .flex()
+                                                                    .items_center()
+                                                                    .px_2()
+                                                                    .py_1()
+                                                                    .rounded_md()
+                                                                    .border_1()
+                                                                    .border_color(if title_focused {
+                                                                        rgb(0x536d38)
+                                                                    } else {
+                                                                        rgb(0x0e1117)
+                                                                    })
+                                                                    .text_size(fs(23.))
                                                                     .font_weight(gpui::FontWeight::BOLD)
-                                                                    .child(request_title),
+                                                                        .when(title_editing, |title| {
+                                                                        title
+                                                                            .cursor_text()
+                                                                            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                                                                                this.request_title_editing = false;
+                                                                                this.request_title_selected_all = false;
+                                                                                cx.notify();
+                                                                            }))
+                                                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                                                this.method_menu_open = false;
+                                                                                this.request_title_selected_all = false;
+                                                                                window.focus(&this.request_title_focus, cx);
+                                                                                cx.notify();
+                                                                            }))
+                                                                            .on_key_down(cx.listener(
+                                                                                |this, event: &KeyDownEvent, window, cx| {
+                                                                                    this.handle_request_title_key(event, window, cx);
+                                                                                },
+                                                                            ))
+                                                                    })
+                                                                    .when(title_selected, |title| {
+                                                                        title.child(
+                                                                            div()
+                                                                                .px_1()
+                                                                                .rounded_xs()
+                                                                                .bg(rgb(0x35452a))
+                                                                                .child(request_title.clone()),
+                                                                        )
+                                                                    })
+                                                                    .when(!title_selected, |title| {
+                                                                        title
+                                                                            .child(request_title.clone())
+                                                                            .when(title_focused, |title| {
+                                                                                title.child(
+                                                                                    div()
+                                                                                        .w(px(2.))
+                                                                                        .h(px(24.))
+                                                                                        .bg(rgb(0xb6f36b)),
+                                                                                )
+                                                                            })
+                                                                    }),
+                                                                    )
+                                                                    .when(title_editable && !title_editing, |row| {
+                                                                        row.child(
+                                                                            div()
+                                                                                .id("edit-request-title")
+                                                                                .role(gpui::Role::Button)
+                                                                                .aria_label("Edit request title")
+                                                                                .focusable()
+                                                                                .size(px(28.))
+                                                                                .flex_none()
+                                                                                .rounded_md()
+                                                                                .flex()
+                                                                                .items_center()
+                                                                                .justify_center()
+                                                                                .opacity(0.)
+                                                                                .group_hover("request-title-row", |style| {
+                                                                                    style.opacity(1.)
+                                                                                })
+                                                                                .cursor_pointer()
+                                                                                .hover(|style| style.bg(rgb(0x252b37)))
+                                                                                .on_click(cx.listener(|this, _, window, cx| {
+                                                                                    this.method_menu_open = false;
+                                                                                    this.request_title_editing = true;
+                                                                                    this.request_title_selected_all = false;
+                                                                                    window.focus(&this.request_title_focus, cx);
+                                                                                    cx.notify();
+                                                                                }))
+                                                                                .child(ui_icon(UiIcon::Edit, 14., 0xbac3cf)),
+                                                                        )
+                                                                    }),
                                                             ),
                                                     ),
                                             )
@@ -1049,7 +1178,7 @@ impl HttpDesk {
                                                     .flex()
                                                     .items_center()
                                                     .justify_between()
-                                                    .text_size(px(9.))
+                                                    .text_size(fs(9.))
                                                     .text_color(rgb(0x778191))
                                                     .child(format!("Body  {body_type}"))
                                                     .child(format!("Headers  {header_count}")),
@@ -1083,7 +1212,7 @@ impl HttpDesk {
                                                             .gap_3()
                                                             .child(
                                                                 div()
-                                                                    .text_size(px(10.))
+                                                                    .text_size(fs(10.))
                                                                     .font_weight(gpui::FontWeight::BOLD)
                                                                     .child("Response"),
                                                             )
@@ -1094,7 +1223,7 @@ impl HttpDesk {
                                                                     .rounded_sm()
                                                                     .border_1()
                                                                     .border_color(rgb(0x303743))
-                                                                    .text_size(px(9.))
+                                                                    .text_size(fs(9.))
                                                                     .font_family("monospace")
                                                                     .text_color(rgb(0x8c95a5))
                                                                     .child("Not sent"),
@@ -1102,7 +1231,7 @@ impl HttpDesk {
                                                     )
                                                     .child(
                                                         div()
-                                                            .text_size(px(9.))
+                                                            .text_size(fs(9.))
                                                             .font_family("monospace")
                                                             .text_color(rgb(0x7e8998))
                                                             .child("JSON"),
@@ -1116,7 +1245,7 @@ impl HttpDesk {
                                                     .p_4()
                                                     .flex()
                                                     .items_start()
-                                                    .text_size(px(10.))
+                                                    .text_size(fs(10.))
                                                     .font_family("monospace")
                                                     .text_color(rgb(0x788292))
                                                     .child(
@@ -1126,7 +1255,7 @@ impl HttpDesk {
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(9.))
+                                            .text_size(fs(9.))
                                             .text_color(rgb(0x687281))
                                             .child(self.workspace_notice.clone().unwrap_or_else(
                                                 || {
@@ -1138,5 +1267,8 @@ impl HttpDesk {
                             ),
                     ),
             )
+            .when(self.settings_open, |root| {
+                root.child(self.render_settings_modal(cx))
+            })
     }
 }

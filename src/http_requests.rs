@@ -39,10 +39,6 @@ pub(crate) fn parse_http_requests(file: &str, contents: &str) -> Vec<HttpRequest
         let (label, source_start) = pending_label
             .take()
             .unwrap_or_else(|| (String::new(), index));
-        let mut source_lines = lines[source_start..=index]
-            .iter()
-            .map(|line| (*line).to_string())
-            .collect::<Vec<_>>();
         let mut headers = Vec::new();
         let mut body = Vec::new();
         let mut reading_body = false;
@@ -55,7 +51,6 @@ pub(crate) fn parse_http_requests(file: &str, contents: &str) -> Vec<HttpRequest
                 break;
             }
 
-            source_lines.push(line.to_string());
             if trimmed.is_empty() {
                 reading_body = true;
             } else if reading_body {
@@ -77,7 +72,6 @@ pub(crate) fn parse_http_requests(file: &str, contents: &str) -> Vec<HttpRequest
             },
             line: request_line_number,
             source_start_line: source_start + 1,
-            source_lines,
             headers,
             body,
         });
